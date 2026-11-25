@@ -92,7 +92,6 @@ export const Container = styled.button`
   flex-shrink: 0;
   z-index: 0;
   position: relative;
-  content-visibility: auto;
   &[data-loading="true"] {
     opacity: 0.5;
     pointer-events: none;

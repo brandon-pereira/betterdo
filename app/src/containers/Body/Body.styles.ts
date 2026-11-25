@@ -1,4 +1,5 @@
 import { styled } from "@linaria/react";
+import { m } from "framer-motion";
 
 import { theme } from "../../theme";
 
@@ -6,7 +7,7 @@ import _Banner from "@components/Banner";
 
 const Banner = styled(_Banner)``;
 
-export const Scroller = styled.div`
+export const Scroller = styled(m.div)`
   position: relative;
   padding-bottom: 0.5rem;
   box-sizing: border-box;

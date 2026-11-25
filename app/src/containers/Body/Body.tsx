@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback } from "react";
+import { lazy, Suspense, useCallback, useRef } from "react";
 import { arrayMoveImmutable } from "array-move";
 import { LayoutGroup, AnimatePresence } from "framer-motion";
 import { Container, TaskContainer, Scroller } from "./Body.styles";
@@ -6,11 +6,11 @@ import CompletedTasksButton from "./CompletedTasksButton";
 import { ServerErrorBanner } from "./Banners";
 import customLists from "@utilities/customLists";
 import AddTaskPlaceholder from "@components/AddTask/AddTaskPlaceholder";
-import Task from "@components/Task";
 import useListDetails from "@hooks/useListDetails";
 import useCurrentListId from "@hooks/useCurrentListId";
 import useModifyList from "@hooks/useModifyList";
 import useCompletedTasks from "@hooks/useCompletedTasks";
+import type Task from "@customTypes/task";
 
 // Started eagerly (not on first render) so these chunks download in parallel
 // with the initial session/list fetches; tasks can't render without them.
@@ -23,11 +23,15 @@ const NotificationBanner = lazy(() => import("./NotificationBanner"));
 
 const AllCaughtUpBanner = lazy(() => import("./AllCaughtUp"));
 
+// Stable, so the task list can tell when its tasks actually change
+const EMPTY_TASKS: Task[] = [];
+
 function Body() {
   const currentListId = useCurrentListId();
   const { list, loading, error } = useListDetails(currentListId);
   const [isCompletedTasksIncluded, setIncludeCompletedTasks] = useCompletedTasks();
   const modifyList = useModifyList();
+  const scrollRef = useRef<HTMLDivElement>(null);
 
   const onSortEnd = useCallback(
     ({ oldIndex, newIndex }: { oldIndex: number; newIndex: number }) => {
@@ -58,7 +62,8 @@ function Body() {
       <Suspense>
         <NotificationBanner />
       </Suspense>
-      <Scroller>
+      {/* layoutScroll lets the tasks' layout animations account for scrolling */}
+      <Scroller ref={scrollRef} layoutScroll>
         <Suspense fallback={<AddTaskPlaceholder isAbsolute={isAllCaughtUp} isHidden={!!hideAddTaskInput} />}>
           <AddTask isAbsolute={isAllCaughtUp} isHidden={hideAddTaskInput} />
         </Suspense>
@@ -68,13 +73,13 @@ function Body() {
               <Suspense>
                 <SortableList
                   listId={list.id || currentListId}
-                  tasks={list.tasks || []}
+                  tasks={list.tasks || EMPTY_TASKS}
+                  // Completed tasks are only shown when requested
+                  completedTasks={(isCompletedTasksIncluded && list.completedTasks) || EMPTY_TASKS}
+                  scrollRef={scrollRef}
                   onSortEnd={customListConfig ? undefined : onSortEnd}
                 />
               </Suspense>
-              {/* Completed tasks are not sortable and only shown when requested */}
-              {isCompletedTasksIncluded &&
-                list?.completedTasks?.map(task => <Task key={task.id} {...task} isCompleted={true} />)}
               {/* If not loaded, show completed tasks button */}
               <CompletedTasksButton
                 isAllCaughtUp={isAllCaughtUp}

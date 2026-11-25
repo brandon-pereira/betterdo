@@ -4,6 +4,7 @@
 
 - Move app to be local first. Changes will now be synced to server when online again.
 - Redesign nav to promote recap view
+- Add support for virtualized lists to improve performance on large task lists
 - Move from custom icons to lucide icons
 
 ## v8.3.0 (2026-11-03)
