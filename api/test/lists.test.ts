@@ -4,6 +4,7 @@ import { getUserLists, getListById, createList, isUserAuthorizedToAccessList } f
 import { createTask, reorderTasks, updateTask } from "../src/services/tasks.js";
 import { testDb } from "./helpers/setup.js";
 import { lists, listMembers } from "../src/schema/list.js";
+import { tasks } from "../src/schema/task.js";
 import { eq } from "drizzle-orm";
 import { LIST_TITLE_MAX_LENGTH } from "@betterdo/shared/constants";
 import { createListSchema, updateListSchema } from "../src/validators/lists.js";
@@ -198,6 +199,53 @@ describe("Lists", () => {
       await reorderTasks(list.id, [task1.id, task3.id]);
       fetched = await getListById({ userId: router.user.id, listId: list.id });
       expect(fetched!.tasks.map(t => t.id)).toEqual([task1.id, task3.id]);
+    });
+
+    test("Rejects a reorder that repeats a task", async () => {
+      const router = await createRouter();
+      const list = await createList({ title: "Reorder Duplicates", createdById: router.user.id });
+      const [task1] = await createTask({ listId: list.id, title: "Task 1", createdById: router.user.id });
+      await createTask({ listId: list.id, title: "Task 2", createdById: router.user.id });
+      await expect(reorderTasks(list.id, [task1.id, task1.id])).rejects.toThrow("Invalid modification of tasks");
+    });
+
+    test("Reordering only rewrites the tasks that move", async () => {
+      const router = await createRouter();
+      const list = await createList({ title: "Reorder Minimal", createdById: router.user.id });
+      const [task1] = await createTask({ listId: list.id, title: "Task 1", createdById: router.user.id });
+      const [task2] = await createTask({ listId: list.id, title: "Task 2", createdById: router.user.id });
+      const [task3] = await createTask({ listId: list.id, title: "Task 3", createdById: router.user.id });
+      const before = await testDb.query.tasks.findFirst({ where: { id: task3.id } });
+
+      // Order is [task3, task2, task1]; swapping the last two leaves task3 in place
+      await reorderTasks(list.id, [task3.id, task1.id, task2.id]);
+
+      const after = await testDb.query.tasks.findFirst({ where: { id: task3.id } });
+      expect(after!.updatedAt).toEqual(before!.updatedAt);
+      const fetched = await getListById({ userId: router.user.id, listId: list.id });
+      expect(fetched!.tasks.map(t => t.id)).toEqual([task3.id, task1.id, task2.id]);
+    });
+
+    test("Can reorder more tasks than are written in one statement", async () => {
+      const router = await createRouter();
+      const list = await createList({ title: "Reorder Large", createdById: router.user.id });
+      const inserted = await testDb
+        .insert(tasks)
+        .values(
+          Array.from({ length: 1205 }, (_, i) => ({
+            listId: list.id,
+            title: `Task ${i}`,
+            createdById: router.user.id,
+            position: i
+          }))
+        )
+        .returning({ id: tasks.id });
+      const reversed = inserted.map(t => t.id).reverse();
+
+      await reorderTasks(list.id, reversed);
+
+      const fetched = await getListById({ userId: router.user.id, listId: list.id });
+      expect(fetched!.tasks.map(t => t.id)).toEqual(reversed);
     });
 
     test("Overview hydrates incomplete tasks and completed count per list", async () => {

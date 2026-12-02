@@ -1,4 +1,4 @@
-import { and, eq, getColumns, sql } from "drizzle-orm";
+import { and, eq, getColumns, inArray, sql } from "drizzle-orm";
 import z from "zod";
 import { db } from "../db.js";
 import { tasks } from "../schema/task.js";
@@ -31,27 +31,46 @@ export async function createTask(payload: typeof tasks.$inferInsert) {
     .returning();
 }
 
+// Two parameters per row; keeps each statement well under Postgres' 65,535 parameter limit
+const POSITION_BATCH_SIZE = 1000;
+
+// Gives the tasks positions matching their order, only writing the ones that change.
+async function writeTaskOrder(listId: string, taskIds: string[], currentPositions: Map<string, number>) {
+  const changed = taskIds.flatMap((id, position) => (currentPositions.get(id) === position ? [] : [{ id, position }]));
+  if (changed.length === 0) return;
+
+  await db.transaction(async tx => {
+    for (let i = 0; i < changed.length; i += POSITION_BATCH_SIZE) {
+      const batch = changed.slice(i, i + POSITION_BATCH_SIZE);
+      const ids = batch.map(({ id }) => id);
+      const cases = batch.map(({ id, position }) => sql`when ${id} then ${position}::integer`);
+      await tx
+        .update(tasks)
+        .set({ position: sql`case ${tasks.id} ${sql.join(cases, sql` `)} end` })
+        .where(and(eq(tasks.listId, listId), inArray(tasks.id, ids)));
+    }
+  });
+}
+
 export async function reorderTasks(listId: string, taskIds: string[]) {
   // Only incomplete tasks are reorderable in the UI; completed tasks are shown
   // in a separate, non-sortable section and are never part of `taskIds`.
   const currentTasks = await db.query.tasks.findMany({
     where: { listId, isCompleted: false },
-    columns: { id: true }
+    columns: { id: true, position: true }
   });
-  const currentTaskIds = currentTasks.map(t => t.id);
+  const currentPositions = new Map(currentTasks.map(t => [t.id, t.position]));
 
-  // Validate: same length and same IDs (no injection or removal)
-  if (taskIds.length !== currentTaskIds.length || taskIds.some(id => !currentTaskIds.includes(id))) {
+  // Validate: the same tasks, each exactly once (no injection, removal or duplicates)
+  if (
+    taskIds.length !== currentTasks.length ||
+    new Set(taskIds).size !== taskIds.length ||
+    taskIds.some(id => !currentPositions.has(id))
+  ) {
     throw new Error("Invalid modification of tasks");
   }
 
-  // Update positions
-  for (let i = 0; i < taskIds.length; i++) {
-    await db
-      .update(tasks)
-      .set({ position: i })
-      .where(and(eq(tasks.id, taskIds[i]), eq(tasks.listId, listId)));
-  }
+  await writeTaskOrder(listId, taskIds, currentPositions);
 }
 
 export function getTaskById(taskId: string) {
