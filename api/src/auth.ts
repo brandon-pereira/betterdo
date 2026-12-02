@@ -140,7 +140,12 @@ export const auth = betterAuth({
   },
   session: {
     expiresIn: 60 * 60 * 24 * 30, // 30 days, extended by use
-    updateAge: 60 * 60 * 24 // extend at most once a day
+    updateAge: 60 * 60 * 24, // extend at most once a day
+    // The session is cached in a signed cookie to reduce database lookups.
+    cookieCache: {
+      enabled: true,
+      maxAge: 5 * 60
+    }
   },
   trustedOrigins: [config.SERVER_URL, config.APP_URL],
   hooks: {
