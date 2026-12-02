@@ -70,6 +70,7 @@ describe("Notifier", () => {
       // reset notification from creation
       (user1.notifier.send as Mock).mockReset();
       await updateTaskWithNotification(task.id, { isCompleted: true }, user1);
+      expect(user1.notifier.send).toHaveBeenCalledTimes(1);
       const payload = (user1.notifier.send as Mock).mock.calls[0];
       expect(payload[0]).toBe(user2.user.id);
       expect(payload[1].title).toBe("unitTest completed just do it in shared list.");
@@ -84,9 +85,42 @@ describe("Notifier", () => {
       // reset notification from creation
       (user1.notifier.send as Mock).mockReset();
       await updateTaskWithNotification(task.id, { title: "new" }, user1);
+      expect(user1.notifier.send).toHaveBeenCalledTimes(1);
       const payload = (user1.notifier.send as Mock).mock.calls[0];
       expect(payload[0]).toBe(user2.user.id);
       expect(payload[1].title).toBe("unitTest updated new in shared list.");
+    });
+
+    test("re-opening a completed task notifies as an update", async () => {
+      const task = await createTaskWithNotification(
+        { title: "again", listId: sharedList!.id, createdById: user1.user.id },
+        user1
+      );
+      await updateTaskWithNotification(task.id, { isCompleted: true }, user1);
+      (user1.notifier.send as Mock).mockReset();
+
+      await updateTaskWithNotification(task.id, { isCompleted: false }, user1);
+      expect(user1.notifier.send).toHaveBeenCalledTimes(1);
+      const payload = (user1.notifier.send as Mock).mock.calls[0];
+      expect(payload[0]).toBe(user2.user.id);
+      expect(payload[1].title).toBe("unitTest updated again in shared list.");
+    });
+
+    test("notifies every other member once, but not the person making the change", async () => {
+      const user3 = await createRouter();
+      const list = await createList({ title: "three of us", createdById: user1.user.id });
+      await updateListMembers(list.id, [user1.user.id, user2.user.id, user3.user.id]);
+      const task = await createTaskWithNotification(
+        { title: "group chore", listId: list.id, createdById: user1.user.id },
+        user1
+      );
+      (user1.notifier.send as Mock).mockReset();
+
+      await updateTaskWithNotification(task.id, { isCompleted: true }, user1);
+      const recipients = (user1.notifier.send as Mock).mock.calls.map(call => call[0]);
+      expect(recipients).toHaveLength(2);
+      expect(recipients).toEqual(expect.arrayContaining([user2.user.id, user3.user.id]));
+      expect(recipients).not.toContain(user1.user.id);
     });
 
     test("deletes task", async () => {
@@ -98,6 +132,7 @@ describe("Notifier", () => {
       // reset notification from creation
       (user1.notifier.send as Mock).mockReset();
       await deleteTaskWithNotification(task.id, user1);
+      expect(user1.notifier.send).toHaveBeenCalledTimes(1);
       const payload = (user1.notifier.send as Mock).mock.calls[0];
       expect(payload[0]).toBe(user2.user.id);
       expect(payload[1].title).toBe("unitTest deleted just do it from shared list.");

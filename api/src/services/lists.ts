@@ -172,6 +172,19 @@ export async function getListById({
   };
 }
 
+// Just what shared-list notifications need, without loading the list's tasks.
+export async function getListForNotifications(listId: string) {
+  const rows = await db
+    .select({ id: lists.id, title: lists.title, memberId: listMembers.userId })
+    .from(lists)
+    .innerJoin(listMembers, eq(listMembers.listId, lists.id))
+    .where(eq(lists.id, listId));
+  if (rows.length === 0) {
+    return null;
+  }
+  return { id: rows[0].id, title: rows[0].title, members: rows.map(row => ({ id: row.memberId })) };
+}
+
 export async function createList(payload: typeof lists.$inferInsert & { createdById: string }) {
   // Offline clients choose the list id and may replay a create that already went through.
   if (payload.id) {

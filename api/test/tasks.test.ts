@@ -1,7 +1,15 @@
-import { describe, test, expect, vi, beforeAll } from "vitest";
+import { describe, test, expect, vi, beforeAll, beforeEach } from "vitest";
 import createRouter, { type RouterOptions } from "./helpers/createRouter.js";
-import { createList, getListById, isUserAuthorizedToAccessList } from "../src/services/lists.js";
-import { createTask, createTaskWithNotification, updateTask, getTaskById, getTasks } from "../src/services/tasks.js";
+import { createList, getListById, isUserAuthorizedToAccessList, updateListMembers } from "../src/services/lists.js";
+import {
+  createTask,
+  createTaskWithNotification,
+  deleteTaskWithNotification,
+  updateTask,
+  updateTaskWithNotification,
+  getTaskById,
+  getTasks
+} from "../src/services/tasks.js";
 import { testDb } from "./helpers/setup.js";
 import { tasks } from "../src/schema/task.js";
 import { eq } from "drizzle-orm";
@@ -249,5 +257,118 @@ describe("Tasks route list access", () => {
     const res = await sendToTasksApi("POST", `/${task.id}`, { listId: secondListId });
     expect(res.status).toBe(200);
     expect((await getTaskById(task.id))?.listId).toBe(secondListId);
+  });
+
+  test("Can complete a task in a list the user belongs to", async () => {
+    const [task] = await createTask({ listId: validListId, title: "Finish me", createdById: router.user.id });
+    const res = await sendToTasksApi("POST", `/${task.id}`, { isCompleted: true });
+    expect(res.status).toBe(200);
+    const updated = await getTaskById(task.id);
+    expect(updated?.isCompleted).toBe(true);
+    expect(updated?.completedAt).toBeInstanceOf(Date);
+  });
+
+  test("Can't update or delete a task in another user's list", async () => {
+    const [task] = await createTask({ listId: otherListId, title: "Not mine", createdById: router.user.id });
+    expect((await sendToTasksApi("POST", `/${task.id}`, { isCompleted: true })).status).toBe(403);
+    expect((await sendToTasksApi("DELETE", `/${task.id}`, {})).status).toBe(403);
+    const unchanged = await getTaskById(task.id);
+    expect(unchanged?.isCompleted).toBe(false);
+  });
+
+  test("Can delete a task in a list the user belongs to", async () => {
+    const [task] = await createTask({ listId: validListId, title: "Delete me", createdById: router.user.id });
+    const res = await sendToTasksApi("DELETE", `/${task.id}`, {});
+    expect(res.status).toBe(200);
+    expect(await getTaskById(task.id)).toBeUndefined();
+  });
+
+  test("Updating without a loaded task still checks list access", async () => {
+    const [task] = await createTask({ listId: otherListId, title: "Still not mine", createdById: router.user.id });
+    await expect(updateTaskWithNotification(task.id, { isCompleted: true }, router)).rejects.toThrow(
+      "User is not authorized to access task"
+    );
+    await expect(deleteTaskWithNotification(task.id, router)).rejects.toThrow("User is not authorized to access task");
+    expect(await getTaskById(task.id)).toBeDefined();
+  });
+
+  test("Updating or deleting a missing task without a loaded task fails", async () => {
+    const missing = "00000000-0000-4000-8000-000000000000";
+    await expect(updateTaskWithNotification(missing, { isCompleted: true }, router)).rejects.toThrow("Invalid Task ID");
+    await expect(deleteTaskWithNotification(missing, router)).rejects.toThrow("Invalid Task ID");
+  });
+
+  test("Returns not found for a missing or malformed task ID", async () => {
+    const missing = "00000000-0000-4000-8000-000000000000";
+    expect((await sendToTasksApi("POST", `/${missing}`, { isCompleted: true })).status).toBe(404);
+    expect((await sendToTasksApi("POST", "/not-a-task", { isCompleted: true })).status).toBe(404);
+    expect((await sendToTasksApi("DELETE", `/${missing}`, {})).status).toBe(404);
+    expect((await sendToTasksApi("DELETE", "/not-a-task", {})).status).toBe(404);
+  });
+});
+
+describe("Tasks route on shared lists", () => {
+  let owner: RouterOptions;
+  let sharedListId: string;
+
+  beforeAll(async () => {
+    owner = await createRouter();
+    sharedListId = (await createList({ title: "Shared", createdById: owner.user.id })).id;
+    await updateListMembers(sharedListId, [owner.user.id, router.user.id]);
+  });
+
+  beforeEach(() => {
+    vi.mocked(router.notifier.send).mockClear();
+  });
+
+  test("A member can complete a task in a list shared with them", async () => {
+    const [task] = await createTask({ listId: sharedListId, title: "Shared chore", createdById: owner.user.id });
+    const res = await sendToTasksApi("POST", `/${task.id}`, { isCompleted: true });
+    expect(res.status).toBe(200);
+    expect((await getTaskById(task.id))?.isCompleted).toBe(true);
+  });
+
+  test("A member can delete a task in a list shared with them", async () => {
+    const [task] = await createTask({ listId: sharedListId, title: "Shared mess", createdById: owner.user.id });
+    const res = await sendToTasksApi("DELETE", `/${task.id}`, {});
+    expect(res.status).toBe(200);
+    expect(await getTaskById(task.id)).toBeUndefined();
+  });
+
+  test("Completing through the route notifies the other member once", async () => {
+    const [task] = await createTask({ listId: sharedListId, title: "Take out trash", createdById: owner.user.id });
+    await sendToTasksApi("POST", `/${task.id}`, { isCompleted: true });
+    const send = vi.mocked(router.notifier.send);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls[0][0]).toBe(owner.user.id);
+    expect(send.mock.calls[0][1].title).toBe("unitTest completed Take out trash in Shared.");
+  });
+
+  test("Deleting through the route notifies the other member once", async () => {
+    const [task] = await createTask({ listId: sharedListId, title: "Old idea", createdById: owner.user.id });
+    await sendToTasksApi("DELETE", `/${task.id}`, {});
+    const send = vi.mocked(router.notifier.send);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls[0][0]).toBe(owner.user.id);
+    expect(send.mock.calls[0][1].title).toBe("unitTest deleted Old idea from Shared.");
+  });
+
+  test("Changes to a personal list don't send notifications", async () => {
+    const [task] = await createTask({ listId: validListId, title: "Just mine", createdById: router.user.id });
+    await sendToTasksApi("POST", `/${task.id}`, { isCompleted: true });
+    await sendToTasksApi("DELETE", `/${task.id}`, {});
+    expect(router.notifier.send).not.toHaveBeenCalled();
+  });
+
+  test("A removed member loses access to the list's tasks", async () => {
+    const listId = (await createList({ title: "Was shared", createdById: owner.user.id })).id;
+    await updateListMembers(listId, [owner.user.id, router.user.id]);
+    const [task] = await createTask({ listId, title: "Not yours anymore", createdById: owner.user.id });
+    await updateListMembers(listId, [owner.user.id]);
+
+    expect((await sendToTasksApi("POST", `/${task.id}`, { isCompleted: true })).status).toBe(403);
+    expect((await sendToTasksApi("DELETE", `/${task.id}`, {})).status).toBe(403);
+    expect((await getTaskById(task.id))?.isCompleted).toBe(false);
+    expect(router.notifier.send).not.toHaveBeenCalled();
   });
 });

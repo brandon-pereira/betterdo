@@ -3,8 +3,8 @@ import { authMiddleware } from "../middlewares/authMiddleware.js";
 import {
   createTaskWithNotification,
   deleteTaskWithNotification,
-  getTaskById,
   getTaskDetailById,
+  getTaskForUser,
   updateTaskWithNotification
 } from "../services/tasks.js";
 import { getNotifier } from "../notifier.js";
@@ -87,17 +87,14 @@ tasksApi.put("/", authMiddleware, zValidator("json", createTaskSchema, validatio
 tasksApi.post("/:taskId", authMiddleware, zValidator("json", updateTaskSchema, validationErrorHook), async c => {
   const user = c.get("user");
   const payload = c.req.valid("json");
-  const task = await getTaskById(c.req.param("taskId"));
-  if (!task) {
+  const result = await getTaskForUser(c.req.param("taskId"), user.id);
+  if (!result) {
     return c.json({ error: "Task not found" }, 404);
   }
-  const isAuthorized = await isUserAuthorizedToAccessList({
-    userId: user.id,
-    listId: task.listId
-  });
-  if (!isAuthorized) {
+  if (!result.isMember) {
     return c.json({ error: "Unauthorized access to this task" }, 403);
   }
+  const { task } = result;
   // Moving a task needs access to the destination list too
   if (
     payload.listId &&
@@ -117,32 +114,29 @@ tasksApi.post("/:taskId", authMiddleware, zValidator("json", updateTaskSchema, v
     updates.dueDate = timezone(new Date(dueDate), user.timeZone);
   }
 
-  const newTask = await updateTaskWithNotification(c.req.param("taskId"), updates, {
-    notifier: getNotifier(),
-    user: { id: user.id, name: user.name }
-  });
+  const newTask = await updateTaskWithNotification(
+    task.id,
+    updates,
+    { notifier: getNotifier(), user: { id: user.id, name: user.name } },
+    task
+  );
   return c.json(newTask);
 });
 
 tasksApi.delete("/:id", authMiddleware, async c => {
   const user = c.get("user");
-  const taskId = c.req.param("id");
-  const task = await getTaskById(taskId);
-  if (!task) {
+  const found = await getTaskForUser(c.req.param("id"), user.id);
+  if (!found) {
     return c.json({ error: "Task not found" }, 404);
   }
-  if (
-    !(await isUserAuthorizedToAccessList({
-      userId: user.id,
-      listId: task.listId
-    }))
-  ) {
+  if (!found.isMember) {
     return c.json({ error: "Unauthorized access to this task" }, 403);
   }
-  const result = await deleteTaskWithNotification(taskId, {
-    notifier: getNotifier(),
-    user: { id: user.id, name: user.name }
-  });
+  const result = await deleteTaskWithNotification(
+    found.task.id,
+    { notifier: getNotifier(), user: { id: user.id, name: user.name } },
+    found.task
+  );
   return c.json(result);
 });
 

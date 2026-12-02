@@ -1,8 +1,10 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, getColumns, sql } from "drizzle-orm";
+import z from "zod";
 import { db } from "../db.js";
 import { tasks } from "../schema/task.js";
+import { listMembers } from "../schema/list.js";
 import { notifyAboutSharedList } from "../helpers/notify.js";
-import { getListById } from "./lists.js";
+import { getListForNotifications } from "./lists.js";
 import type { Notifier } from "../notifier.js";
 
 export function getTasks({ listId }: { listId: string }) {
@@ -56,6 +58,33 @@ export function getTaskById(taskId: string) {
   return db.query.tasks.findFirst({
     where: { id: taskId }
   });
+}
+
+type TaskRow = typeof tasks.$inferSelect;
+
+// The task, and whether the user can access it (is a member of its list), in one query.
+export async function getTaskForUser(taskId: string, userId: string) {
+  // Malformed IDs would otherwise make Postgres throw on the uuid column
+  if (!z.uuid().safeParse(taskId).success) {
+    return undefined;
+  }
+  const [row] = await db
+    .select({ task: getColumns(tasks), memberId: listMembers.userId })
+    .from(tasks)
+    .leftJoin(listMembers, and(eq(listMembers.listId, tasks.listId), eq(listMembers.userId, userId)))
+    .where(eq(tasks.id, taskId))
+    .limit(1);
+  return row && { task: row.task, isMember: row.memberId !== null };
+}
+
+async function getAccessibleTask(taskId: string, userId: string, loadedTask?: TaskRow) {
+  if (loadedTask) {
+    return loadedTask;
+  }
+  const result = await getTaskForUser(taskId, userId);
+  if (!result) throw new Error("Invalid Task ID");
+  if (!result.isMember) throw new Error("User is not authorized to access task");
+  return result.task;
 }
 
 // Populated detail view of a task, matching the shape the app expects
@@ -117,60 +146,56 @@ export async function createTaskWithNotification(payload: typeof tasks.$inferIns
       return existing;
     }
   }
-  const [task] = await createTask(payload);
-  const list = await getListById({ userId: context.user.id, listId: payload.listId });
+  const [[task], list] = await Promise.all([createTask(payload), getListForNotifications(payload.listId)]);
   if (list) {
     notifyAboutSharedList(`${context.user.name} added ${task.title} to ${list.title}.`, list, context);
   }
   return task;
 }
 
+/**
+ * Updates a task and notifies the rest of a shared list. Pass `loadedTask` when the
+ * caller has already loaded the task and checked the user can access it.
+ */
 export async function updateTaskWithNotification(
   taskId: string,
   updates: Partial<typeof tasks.$inferInsert>,
-  context: NotifyContext
+  context: NotifyContext,
+  loadedTask?: TaskRow
 ) {
-  const existingTask = await getTaskById(taskId);
-  if (!existingTask) throw new Error("Invalid Task ID");
+  const existingTask = await getAccessibleTask(taskId, context.user.id, loadedTask);
 
-  const list = await getListById({ userId: context.user.id, listId: existingTask.listId });
-  if (!list) throw new Error("User is not authorized to access task");
-
-  let notificationSent = false;
-
-  // If the task isCompleted state changed
+  const isCompleting = updates.isCompleted === true && !existingTask.isCompleted;
   if (updates.isCompleted !== undefined && existingTask.isCompleted !== updates.isCompleted) {
-    if (updates.isCompleted) {
-      // Stamp completion time when transitioning incomplete -> complete
-      updates.completedAt = new Date();
-      notificationSent = true;
-      notifyAboutSharedList(`${context.user.name} completed ${existingTask.title} in ${list.title}.`, list, context);
-    } else {
-      // Clear completion time when re-opening a task
-      updates.completedAt = null;
-    }
+    // Stamp completion time when transitioning incomplete -> complete, and
+    // clear it when re-opening a task
+    updates.completedAt = updates.isCompleted ? new Date() : null;
   }
 
-  const [updatedTask] = await updateTask(taskId, updates);
+  const [[updatedTask], list] = await Promise.all([
+    updateTask(taskId, updates),
+    getListForNotifications(existingTask.listId)
+  ]);
 
-  // Notify about shared list update (if not already notified about completion)
-  if (!notificationSent) {
-    notifyAboutSharedList(`${context.user.name} updated ${updatedTask.title} in ${list.title}.`, list, context);
+  if (list) {
+    const title = isCompleting
+      ? `${context.user.name} completed ${existingTask.title} in ${list.title}.`
+      : `${context.user.name} updated ${updatedTask.title} in ${list.title}.`;
+    notifyAboutSharedList(title, list, context);
   }
 
   return updatedTask;
 }
 
-export async function deleteTaskWithNotification(taskId: string, context: NotifyContext) {
-  const existingTask = await getTaskById(taskId);
-  if (!existingTask) throw new Error("Invalid Task ID");
+/** Deletes a task and notifies the rest of a shared list. See `updateTaskWithNotification` for `loadedTask`. */
+export async function deleteTaskWithNotification(taskId: string, context: NotifyContext, loadedTask?: TaskRow) {
+  const existingTask = await getAccessibleTask(taskId, context.user.id, loadedTask);
 
-  const list = await getListById({ userId: context.user.id, listId: existingTask.listId });
-  if (!list) throw new Error("User is not authorized to access task");
+  const [[deletedTask], list] = await Promise.all([deleteTask(taskId), getListForNotifications(existingTask.listId)]);
 
-  const [deletedTask] = await deleteTask(taskId);
-
-  notifyAboutSharedList(`${context.user.name} deleted ${deletedTask.title} from ${list.title}.`, list, context);
+  if (list) {
+    notifyAboutSharedList(`${context.user.name} deleted ${deletedTask.title} from ${list.title}.`, list, context);
+  }
 
   return { success: true };
 }
