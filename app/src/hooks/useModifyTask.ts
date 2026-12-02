@@ -32,14 +32,13 @@ function useModifyTask() {
         moveTaskToList(taskId, updatedProps.listId!);
       }
       const saved = queueChange("updateTask", { taskId, updates: updatedProps });
-      if (updatedProps.isCompleted !== undefined) {
-        // Let the checkbox animation play before the task moves sections.
-        const sleep = new Promise(resolve => setTimeout(resolve, 300));
-        await Promise.all([saved, sleep]);
-        moveTaskToSection(taskId, updatedProps.isCompleted);
-      } else {
-        await saved;
+      const { isCompleted } = updatedProps;
+      if (isCompleted !== undefined) {
+        // Let the checkbox animation play before the task moves sections. This doesn't
+        // wait for the server: a change it refuses is undone when the queue refreshes.
+        setTimeout(() => moveTaskToSection(taskId, isCompleted), 300);
       }
+      await saved;
       if (isMovingList) {
         navigate(
           generateUrl(`/edit-task/:taskId`, {
