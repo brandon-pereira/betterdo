@@ -1,4 +1,5 @@
 import { createAuthEndpoint, sessionMiddleware } from "better-auth/api";
+import { setSessionCookie } from "better-auth/cookies";
 import type { BetterAuthPlugin } from "better-auth";
 import * as z from "zod";
 import { updateUser } from "../services/users.js";
@@ -45,17 +46,24 @@ export function profileUpdatePlugin() {
         async c => {
           const sessionUser = c.context.session.user;
 
+          let updatedUser;
           try {
-            const updatedUser = await updateUser(c.body, {
+            updatedUser = await updateUser(c.body, {
               user: { id: sessionUser.id, name: sessionUser.name },
               notifier: getNotifier()
             });
-            return c.json(updatedUser);
           } catch (err) {
             throw c.error("BAD_REQUEST", {
               message: err instanceof Error ? err.message : "Invalid profile update"
             });
           }
+          // The session's user (time zone, name, custom lists, ...) is cached in a
+          // cookie, so rewrite it with the update, as Better Auth's own update-user does.
+          const freshUser = await c.context.internalAdapter.findUserById(sessionUser.id);
+          if (freshUser) {
+            await setSessionCookie(c, { session: c.context.session.session, user: freshUser });
+          }
+          return c.json(updatedUser);
         }
       )
     }
