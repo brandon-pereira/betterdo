@@ -8,8 +8,21 @@ export const Loader = styled(_Loader)`
   margin: 0.9rem 1.3rem 1rem;
 `;
 
+// Pads the checkbox's tap target out to the row's edge and height, so a near miss toggles instead of opening the task.
+export const CheckboxHitArea = styled.label`
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  padding: 0.8rem 1rem 0.8rem 1.3rem;
+  border-radius: 50px 0 0 50px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+`;
+
 export const Checkbox = styled.input`
   touch-action: none;
+  margin: 0;
   height: 2rem;
   width: 2rem;
   border-radius: 50%;
@@ -24,7 +37,6 @@ export const Checkbox = styled.input`
   outline: none;
   cursor: pointer;
   flex-shrink: 0;
-  margin: 0.8rem 1rem 0.8rem 1.3rem;
   &:before {
     content: "";
     border-radius: 50%;

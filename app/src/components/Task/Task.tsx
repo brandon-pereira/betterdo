@@ -1,6 +1,6 @@
 import { forwardRef, useCallback } from "react";
 
-import { Container, Checkbox, Title, HighPriorityFlag, Loader } from "./Task.styles";
+import { Container, CheckboxHitArea, Checkbox, Title, HighPriorityFlag, Loader } from "./Task.styles";
 
 import TaskType from "@customTypes/task";
 import useEditTaskModal from "@hooks/useEditTaskModal";
@@ -39,14 +39,15 @@ const Task = forwardRef<HTMLButtonElement, Props>(
         {isLoading ? (
           <Loader color="#202020" size="1.7rem" isVisible={true} />
         ) : (
-          <Checkbox
-            type="checkbox"
-            aria-label={`Mark ${title} ${isCompleted ? "incomplete" : "complete"}`}
-            onClick={e => e.stopPropagation()}
-            onChange={onToggleTaskCompletion}
-            checked={isCompleted}
-            {...touchEvents}
-          />
+          <CheckboxHitArea onClick={e => e.stopPropagation()}>
+            <Checkbox
+              type="checkbox"
+              aria-label={`Mark ${title} ${isCompleted ? "incomplete" : "complete"}`}
+              onChange={onToggleTaskCompletion}
+              checked={isCompleted}
+              {...touchEvents}
+            />
+          </CheckboxHitArea>
         )}
         <Title>{title}</Title>
         {priority === "high" && <HighPriorityFlag />}
