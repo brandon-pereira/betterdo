@@ -16,8 +16,8 @@ import type Task from "@customTypes/task";
 // with the initial session/list fetches; tasks can't render without them.
 const addTaskImport = import("@components/AddTask");
 const AddTask = lazy(() => addTaskImport);
-const sortableListImport = import("./SortableList");
-const SortableList = lazy(() => sortableListImport);
+const taskListImport = import("./TaskList");
+const TaskList = lazy(() => taskListImport);
 
 const NotificationBanner = lazy(() => import("./NotificationBanner"));
 
@@ -71,7 +71,7 @@ function Body() {
           <LayoutGroup>
             <TaskContainer>
               <Suspense>
-                <SortableList
+                <TaskList
                   listId={list.id || currentListId}
                   tasks={list.tasks || EMPTY_TASKS}
                   // Completed tasks are only shown when requested

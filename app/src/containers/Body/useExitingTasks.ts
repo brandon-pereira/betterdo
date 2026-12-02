@@ -1,6 +1,8 @@
 import { useCallback, useContext, useState } from "react";
 import { LayoutGroupContext } from "framer-motion";
 
+import type { VisibleTasks } from "./useTaskVirtualizer";
+
 import TaskType from "@customTypes/task";
 
 export interface ExitingTask {
@@ -10,11 +12,12 @@ export interface ExitingTask {
 }
 
 /**
- * Keeps completed tasks around after they leave the list so they can animate out.
- * AnimatePresence can't be used in a virtualized list, as it would also hold on to
- * (and animate out) every task that's scrolled out of view.
+ * Keeps completed tasks around after they leave the list so they can animate out
+ * where they were, between the tasks around them. AnimatePresence can't be used in a
+ * virtualized list, as it would also hold on to (and animate out) every task that's
+ * scrolled out of view.
  */
-function useExitingTasks(listId: string, tasks: TaskType[]) {
+function useExitingTasks(listId: string, tasks: TaskType[], visibleTasks: VisibleTasks | null) {
   const { forceRender } = useContext(LayoutGroupContext);
   const [previous, setPrevious] = useState({ listId, tasks });
   const [exiting, setExiting] = useState<ExitingTask[]>([]);
@@ -49,7 +52,26 @@ function useExitingTasks(listId: string, tasks: TaskType[]) {
     [forceRender]
   );
 
-  return { exiting, onExitComplete };
+  // Exiting tasks by the index of the task they're shown before. Ones that would be
+  // outside the visible tasks are still rendered, hidden, so their animation finishes.
+  const exitingAt = new Map<number, ExitingTask[]>();
+  const hiddenExiting: ExitingTask[] = [];
+  for (const exitingTask of exiting) {
+    const afterIndex = exitingTask.afterId === null ? -1 : tasks.findIndex(task => task.id === exitingTask.afterId);
+    const position = afterIndex + 1;
+    const isVisible =
+      visibleTasks !== null &&
+      (exitingTask.afterId === null || afterIndex >= 0) &&
+      position >= visibleTasks.first &&
+      position <= visibleTasks.last + 1;
+    if (isVisible) {
+      exitingAt.set(position, [...(exitingAt.get(position) ?? []), exitingTask]);
+    } else {
+      hiddenExiting.push(exitingTask);
+    }
+  }
+
+  return { exitingAt, hiddenExiting, onExitComplete };
 }
 
 export default useExitingTasks;
