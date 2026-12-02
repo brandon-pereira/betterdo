@@ -138,6 +138,10 @@ export const auth = betterAuth({
       }
     }
   },
+  session: {
+    expiresIn: 60 * 60 * 24 * 30, // 30 days, extended by use
+    updateAge: 60 * 60 * 24 // extend at most once a day
+  },
   trustedOrigins: [config.SERVER_URL, config.APP_URL],
   hooks: {
     after: securityEventEmails

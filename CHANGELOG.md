@@ -6,6 +6,9 @@
 - Redesign nav to promote recap view
 - Add support for virtualized lists to improve performance on large task lists
 - Move from custom icons to lucide icons
+- Increase session duration to 30 days
+- Increase check box hit box (shout-out Emma for feedback!)
+- Refactor task list component logic to be more maintainable
 
 ## v8.3.0 (2026-11-03)
 
