@@ -41,6 +41,10 @@ export const taskSummarySchema = z.object({
   completedAt: z.string().nullable().describe("ISO timestamp")
 });
 
+export const taskListItemSchema = taskSummarySchema.extend({
+  notes: z.string().nullable().optional().describe("Only present when includeNotes is true")
+});
+
 export const taskDetailSchema = taskSummarySchema.extend({
   notes: z.string().nullable(),
   createdAt: z.string().nullable(),

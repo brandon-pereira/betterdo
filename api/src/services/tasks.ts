@@ -73,6 +73,39 @@ export async function reorderTasks(listId: string, taskIds: string[]) {
   await writeTaskOrder(listId, taskIds, currentPositions);
 }
 
+export type TaskPlacement =
+  { position: "top" | "bottom"; anchorTaskId?: undefined } | { position: "before" | "after"; anchorTaskId: string };
+
+// Moves one incomplete task within its list's incomplete tasks, leaving the
+// relative order of every other task untouched.
+export async function placeTask(taskId: string, listId: string, { position, anchorTaskId }: TaskPlacement) {
+  const currentTasks = await db.query.tasks.findMany({
+    where: { listId, isCompleted: false },
+    orderBy: { position: "asc" },
+    columns: { id: true, position: true }
+  });
+  const currentPositions = new Map(currentTasks.map(t => [t.id, t.position]));
+  if (!currentPositions.has(taskId)) throw new Error("Task is not an incomplete task in this list");
+  const order = currentTasks.map(t => t.id).filter(id => id !== taskId);
+
+  let index = position === "top" ? 0 : order.length;
+  if (anchorTaskId !== undefined) {
+    const anchorIndex = order.indexOf(anchorTaskId);
+    if (anchorIndex === -1) throw new Error("Anchor task is not an incomplete task in this list");
+    index = position === "before" ? anchorIndex : anchorIndex + 1;
+  }
+
+  order.splice(index, 0, taskId);
+  // The order comes straight from the list, so it doesn't need reorderTasks' validation
+  await writeTaskOrder(listId, order, currentPositions);
+}
+
+export async function getTaskNotes(taskIds: string[]) {
+  if (taskIds.length === 0) return new Map<string, string | null>();
+  const rows = await db.select({ id: tasks.id, notes: tasks.notes }).from(tasks).where(inArray(tasks.id, taskIds));
+  return new Map(rows.map(row => [row.id, row.notes]));
+}
+
 export function getTaskById(taskId: string) {
   return db.query.tasks.findFirst({
     where: { id: taskId }

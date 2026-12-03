@@ -48,6 +48,21 @@ async function callExpectingError(client: Client, name: string, args: Record<str
   return (result.content as { text: string }[])[0].text;
 }
 
+async function createOne(client: Client, task: Record<string, unknown>) {
+  const { tasks } = await call<{ tasks: TaskSummary[] }>(client, "create_tasks", { tasks: [task] });
+  return tasks[0];
+}
+
+async function updateOne(client: Client, update: Record<string, unknown>) {
+  const { tasks } = await call<{ tasks: TaskSummary[] }>(client, "update_tasks", { updates: [update] });
+  return tasks[0];
+}
+
+async function titlesIn(client: Client, listId: string) {
+  const { tasks } = await call<{ tasks: TaskSummary[] }>(client, "get_tasks", { listId });
+  return tasks.map(task => task.title);
+}
+
 let router: RouterOptions;
 let client: Client;
 
@@ -67,16 +82,7 @@ describe("MCP server", () => {
   test("Advertises the list and task tools", async () => {
     const { tools } = await client.listTools();
     expect(tools.map(tool => tool.name).sort()).toEqual(
-      [
-        "create_list",
-        "create_task",
-        "get_lists",
-        "get_task",
-        "get_tasks",
-        "reorder_tasks",
-        "update_list",
-        "update_task"
-      ].sort()
+      ["create_list", "create_tasks", "get_lists", "get_task", "get_tasks", "update_list", "update_tasks"].sort()
     );
     expect(tools.find(tool => tool.name === "get_lists")?.annotations?.readOnlyHint).toBe(true);
   });
@@ -92,9 +98,9 @@ describe("MCP server", () => {
 
 describe("MCP list tools", () => {
   test("get_lists returns the inbox first with task counts", async () => {
-    const done = await call<TaskSummary>(client, "create_task", { title: "Inbox task" });
-    await call(client, "update_task", { taskId: done.id, isCompleted: true });
-    await call(client, "create_task", { title: "Another" });
+    const done = await createOne(client, { title: "Inbox task" });
+    await updateOne(client, { taskId: done.id, isCompleted: true });
+    await createOne(client, { title: "Another" });
 
     const { lists } = await call<{ lists: ListSummary[] }>(client, "get_lists");
     expect(lists[0]).toMatchObject({
@@ -160,8 +166,8 @@ describe("MCP list tools", () => {
 
 describe("MCP task tools", () => {
   test("create_task defaults to the inbox and adds to the top", async () => {
-    const first = await call<TaskSummary>(client, "create_task", { title: "First" });
-    const second = await call<TaskSummary>(client, "create_task", { title: "Second", priority: "high" });
+    const first = await createOne(client, { title: "First" });
+    const second = await createOne(client, { title: "Second", priority: "high" });
     expect(second).toMatchObject({ title: "Second", priority: "high", isCompleted: false, dueDate: null });
 
     const { list, tasks } = await call<{ list: { type: string }; tasks: TaskSummary[] }>(client, "get_tasks", {
@@ -172,25 +178,25 @@ describe("MCP task tools", () => {
   });
 
   test("Due dates round-trip as calendar dates stored at local midnight", async () => {
-    const task = await call<TaskSummary>(client, "create_task", { title: "Holiday", dueDate: "2026-12-25" });
+    const task = await createOne(client, { title: "Holiday", dueDate: "2026-12-25" });
     expect(task.dueDate).toBe("2026-12-25");
 
     // Matches how the app stores due dates (see routes/tasks.ts).
     const stored = await getTaskById(task.id);
     expect(stored!.dueDate).toEqual(new Date(2026, 11, 25));
 
-    const cleared = await call<TaskSummary>(client, "update_task", { taskId: task.id, dueDate: null });
+    const cleared = await updateOne(client, { taskId: task.id, dueDate: null });
     expect(cleared.dueDate).toBeNull();
   });
 
   test("create_task in a smart list goes to the inbox with that list's defaults", async () => {
-    const task = await call<TaskSummary>(client, "create_task", { title: "Do it today", listId: "today" });
+    const task = await createOne(client, { title: "Do it today", listId: "today" });
     const { tasks } = await call<{ tasks: TaskSummary[] }>(client, "get_tasks", { listId: "inbox" });
 
     expect(task.dueDate).toBe(todayForTimeZone(router.user.timeZone));
     expect(tasks.map(t => t.id)).toContain(task.id);
 
-    const explicit = await call<TaskSummary>(client, "create_task", {
+    const explicit = await createOne(client, {
       title: "Explicit date wins",
       listId: "today",
       dueDate: "2030-01-01"
@@ -201,19 +207,19 @@ describe("MCP task tools", () => {
   test("create_task rejects lists the user is not a member of", async () => {
     const stranger = await createRouter();
     const strangersList = await createList({ title: "Private", createdById: stranger.user.id });
-    expect(await callExpectingError(client, "create_task", { title: "Sneaky", listId: strangersList.id })).toMatch(
-      /not found/
-    );
+    expect(
+      await callExpectingError(client, "create_tasks", { tasks: [{ title: "Sneaky", listId: strangersList.id }] })
+    ).toMatch(/not found/);
   });
 
   test("get_tasks for a smart list spans all of the user's lists", async () => {
     const list = await createList({ title: "Work", createdById: router.user.id });
-    const urgent = await call<TaskSummary>(client, "create_task", {
+    const urgent = await createOne(client, {
       title: "Urgent",
       listId: list.id,
       priority: "high"
     });
-    await call(client, "create_task", { title: "Not urgent", listId: list.id });
+    await createOne(client, { title: "Not urgent", listId: list.id });
 
     const result = await call<{ list: { id: string; type: string }; tasks: TaskSummary[] }>(client, "get_tasks", {
       listId: "highPriority"
@@ -230,7 +236,7 @@ describe("MCP task tools", () => {
 
   test("get_task returns notes, creator and list", async () => {
     const list = await createList({ title: "Projects", createdById: router.user.id });
-    const task = await call<TaskSummary>(client, "create_task", {
+    const task = await createOne(client, {
       title: "Write spec",
       listId: list.id,
       notes: "<p>Outline first</p>"
@@ -247,9 +253,9 @@ describe("MCP task tools", () => {
   });
 
   test("Completing a task hides it from the default view", async () => {
-    const task = await call<TaskSummary>(client, "create_task", { title: "Finish me" });
+    const task = await createOne(client, { title: "Finish me" });
 
-    const completed = await call<TaskSummary>(client, "update_task", { taskId: task.id, isCompleted: true });
+    const completed = await updateOne(client, { taskId: task.id, isCompleted: true });
     expect(completed.isCompleted).toBe(true);
     expect(completed.completedAt).not.toBeNull();
 
@@ -268,15 +274,15 @@ describe("MCP task tools", () => {
     });
     expect(withCompleted.completedTasks.map(t => t.id)).toEqual([task.id]);
 
-    const reopened = await call<TaskSummary>(client, "update_task", { taskId: task.id, isCompleted: false });
+    const reopened = await updateOne(client, { taskId: task.id, isCompleted: false });
     expect(reopened.completedAt).toBeNull();
   });
 
   test("update_task edits fields and moves tasks between lists", async () => {
     const list = await createList({ title: "Someday", createdById: router.user.id });
-    const task = await call<TaskSummary>(client, "create_task", { title: "Draft", notes: "old" });
+    const task = await createOne(client, { title: "Draft", notes: "old" });
 
-    const updated = await call<TaskSummary>(client, "update_task", {
+    const updated = await updateOne(client, {
       taskId: task.id,
       title: "Final",
       priority: "low",
@@ -293,83 +299,189 @@ describe("MCP task tools", () => {
   test("update_task refuses moving a task into another user's list", async () => {
     const stranger = await createRouter();
     const strangersList = await createList({ title: "Private", createdById: stranger.user.id });
-    const task = await call<TaskSummary>(client, "create_task", { title: "Stay put" });
+    const task = await createOne(client, { title: "Stay put" });
 
-    expect(await callExpectingError(client, "update_task", { taskId: task.id, listId: strangersList.id })).toMatch(
-      /not found/
-    );
+    expect(
+      await callExpectingError(client, "update_tasks", { updates: [{ taskId: task.id, listId: strangersList.id }] })
+    ).toMatch(/not found/);
     expect((await getTaskById(task.id))!.listId).not.toBe(strangersList.id);
   });
 
-  test("reorder_tasks sets the order of incomplete tasks", async () => {
+  test("create_tasks creates several tasks on top of their lists in the given order", async () => {
     const list = await createList({ title: "Errands", createdById: router.user.id });
-    const a = await call<TaskSummary>(client, "create_task", { title: "A", listId: list.id });
-    const b = await call<TaskSummary>(client, "create_task", { title: "B", listId: list.id });
-    const c = await call<TaskSummary>(client, "create_task", { title: "C", listId: list.id });
-    const done = await call<TaskSummary>(client, "create_task", { title: "Done", listId: list.id });
-    await call(client, "update_task", { taskId: done.id, isCompleted: true });
+    await createOne(client, { title: "Existing" });
 
-    // New tasks go on top, so the current order is C, B, A.
-    const result = await call<{ list: { id: string }; tasks: TaskSummary[] }>(client, "reorder_tasks", {
-      listId: list.id,
-      taskIds: [a.id, b.id, c.id]
+    const { tasks } = await call<{ tasks: TaskSummary[] }>(client, "create_tasks", {
+      tasks: [
+        { title: "One" },
+        { title: "Elsewhere", listId: list.id, priority: "high" },
+        { title: "Two", listId: "today" }
+      ]
     });
-    expect(result.list.id).toBe(list.id);
-    expect(result.tasks.map(task => task.title)).toEqual(["A", "B", "C"]);
+    expect(tasks.map(task => task.title)).toEqual(["One", "Elsewhere", "Two"]);
+    expect(tasks[1]).toMatchObject({ listId: list.id, priority: "high" });
+    expect(tasks[2].dueDate).toBe(todayForTimeZone(router.user.timeZone));
 
-    const { tasks } = await call<{ tasks: TaskSummary[] }>(client, "get_tasks", { listId: list.id });
-    expect(tasks.map(task => task.title)).toEqual(["A", "B", "C"]);
+    expect(await titlesIn(client, "inbox")).toEqual(["One", "Two", "Existing"]);
+    expect(await titlesIn(client, list.id)).toEqual(["Elsewhere"]);
   });
 
-  test("reorder_tasks accepts the inbox alias and works for shared list members", async () => {
-    const first = await call<TaskSummary>(client, "create_task", { title: "First" });
-    const second = await call<TaskSummary>(client, "create_task", { title: "Second" });
-    const inbox = await call<{ tasks: TaskSummary[] }>(client, "reorder_tasks", {
-      listId: "inbox",
-      taskIds: [first.id, second.id]
+  test("create_tasks creates nothing when any task is invalid", async () => {
+    const stranger = await createRouter();
+    const strangersList = await createList({ title: "Private", createdById: stranger.user.id });
+
+    const error = await callExpectingError(client, "create_tasks", {
+      tasks: [{ title: "Fine" }, { title: "Sneaky", listId: strangersList.id }]
     });
-    expect(inbox.tasks.map(task => task.title)).toEqual(["First", "Second"]);
+    expect(error).toContain("No changes were made");
+    expect(error).toContain("tasks[1]");
+    expect(await titlesIn(client, "inbox")).toEqual([]);
+  });
+
+  test("get_tasks includes notes only when requested", async () => {
+    await createOne(client, { title: "With notes", notes: "<p>Hi</p>", priority: "high" });
+    await createOne(client, { title: "Without notes" });
+
+    const plain = await call<{ tasks: (TaskSummary & { notes?: string | null })[] }>(client, "get_tasks", {
+      listId: "inbox"
+    });
+    expect(plain.tasks.every(task => !("notes" in task))).toBe(true);
+
+    const withNotes = await call<{ tasks: (TaskSummary & { notes?: string | null })[] }>(client, "get_tasks", {
+      listId: "inbox",
+      includeNotes: true
+    });
+    expect(withNotes.tasks.map(task => [task.title, task.notes])).toEqual([
+      ["Without notes", null],
+      ["With notes", "<p>Hi</p>"]
+    ]);
+
+    const smart = await call<{ tasks: (TaskSummary & { notes?: string | null })[] }>(client, "get_tasks", {
+      listId: "highPriority",
+      includeNotes: true
+    });
+    expect(smart.tasks.map(task => task.notes)).toEqual(["<p>Hi</p>"]);
+  });
+
+  test("update_tasks applies several updates at once", async () => {
+    const list = await createList({ title: "Someday", createdById: router.user.id });
+    const a = await createOne(client, { title: "A" });
+    const b = await createOne(client, { title: "B" });
+
+    const { tasks } = await call<{ tasks: TaskSummary[] }>(client, "update_tasks", {
+      updates: [
+        { taskId: a.id, isCompleted: true },
+        { taskId: b.id, listId: list.id, dueDate: "2030-01-01" }
+      ]
+    });
+    expect(tasks).toMatchObject([
+      { id: a.id, isCompleted: true },
+      { id: b.id, listId: list.id, dueDate: "2030-01-01" }
+    ]);
+  });
+
+  test("update_tasks moves tasks without listing every task", async () => {
+    const list = await createList({ title: "Errands", createdById: router.user.id });
+    const { tasks } = await call<{ tasks: TaskSummary[] }>(client, "create_tasks", {
+      tasks: ["A", "B", "C", "D", "E"].map(title => ({ title, listId: list.id }))
+    });
+    const [a, b, c, d, e] = tasks;
+    const done = await createOne(client, { title: "Done", listId: list.id });
+    await updateOne(client, { taskId: done.id, isCompleted: true });
+
+    await updateOne(client, { taskId: a.id, position: "bottom" });
+    expect(await titlesIn(client, list.id)).toEqual(["B", "C", "D", "E", "A"]);
+
+    await updateOne(client, { taskId: e.id, position: "top" });
+    expect(await titlesIn(client, list.id)).toEqual(["E", "B", "C", "D", "A"]);
+
+    // Group several tasks: position the first, then chain "after".
+    await call(client, "update_tasks", {
+      updates: [
+        { taskId: d.id, position: "before", anchorTaskId: b.id },
+        { taskId: a.id, position: "after", anchorTaskId: d.id }
+      ]
+    });
+    expect(await titlesIn(client, list.id)).toEqual(["E", "D", "A", "B", "C"]);
+
+    await updateOne(client, { taskId: c.id, position: "after", anchorTaskId: e.id, title: "C!" });
+    expect(await titlesIn(client, list.id)).toEqual(["E", "C!", "D", "A", "B"]);
+  });
+
+  test("update_tasks can move a task into another list at a position", async () => {
+    const list = await createList({ title: "Work", createdById: router.user.id });
+    const { tasks } = await call<{ tasks: TaskSummary[] }>(client, "create_tasks", {
+      tasks: [{ title: "X", listId: list.id }, { title: "Y", listId: list.id }, { title: "Moving" }]
+    });
+    const [x, , moving] = tasks;
+
+    await updateOne(client, { taskId: moving.id, listId: list.id, position: "after", anchorTaskId: x.id });
+    expect(await titlesIn(client, list.id)).toEqual(["X", "Moving", "Y"]);
+  });
+
+  test("update_tasks works on the inbox and shared lists", async () => {
+    const first = await createOne(client, { title: "First" });
+    await createOne(client, { title: "Second" });
+    await updateOne(client, { taskId: first.id, position: "top" });
+    expect(await titlesIn(client, "inbox")).toEqual(["First", "Second"]);
 
     const owner = await createRouter();
     const shared = await createList({ title: "Shared", createdById: owner.user.id });
     await updateListMembers(shared.id, [owner.user.id, router.user.id]);
     const [x] = await createTask({ title: "X", listId: shared.id, createdById: owner.user.id });
-    const [y] = await createTask({ title: "Y", listId: shared.id, createdById: owner.user.id });
-    const sharedResult = await call<{ tasks: TaskSummary[] }>(client, "reorder_tasks", {
-      listId: shared.id,
-      taskIds: [x.id, y.id]
-    });
-    expect(sharedResult.tasks.map(task => task.title)).toEqual(["X", "Y"]);
+    await createTask({ title: "Y", listId: shared.id, createdById: owner.user.id });
+    await updateOne(client, { taskId: x.id, position: "top" });
+    expect(await titlesIn(client, shared.id)).toEqual(["X", "Y"]);
   });
 
-  test("reorder_tasks rejects incomplete, completed, foreign or duplicated tasks", async () => {
+  test("update_tasks rejects invalid positions and applies nothing", async () => {
     const list = await createList({ title: "Chores", createdById: router.user.id });
-    const a = await call<TaskSummary>(client, "create_task", { title: "A", listId: list.id });
-    const b = await call<TaskSummary>(client, "create_task", { title: "B", listId: list.id });
-    const done = await call<TaskSummary>(client, "create_task", { title: "Done", listId: list.id });
-    await call(client, "update_task", { taskId: done.id, isCompleted: true });
-    const other = await call<TaskSummary>(client, "create_task", { title: "Elsewhere" });
+    const a = await createOne(client, { title: "A", listId: list.id });
+    const b = await createOne(client, { title: "B", listId: list.id });
+    const done = await createOne(client, { title: "Done", listId: list.id });
+    await updateOne(client, { taskId: done.id, isCompleted: true });
+    const other = await createOne(client, { title: "Elsewhere" });
 
-    const reorder = (taskIds: string[]) => callExpectingError(client, "reorder_tasks", { listId: list.id, taskIds });
-    expect(await reorder([a.id])).toContain(`Missing: ${b.id}`);
-    expect(await reorder([a.id, b.id, done.id])).toContain(`Not an incomplete task in this list: ${done.id}`);
-    expect(await reorder([a.id, b.id, other.id])).toContain(`Not an incomplete task in this list: ${other.id}`);
-    expect(await reorder([a.id, b.id, b.id])).toContain(`Duplicated: ${b.id}`);
+    const update = (updates: Record<string, unknown>[]) => callExpectingError(client, "update_tasks", { updates });
+    expect(await update([{ taskId: a.id, position: "after" }])).toMatch(/anchorTaskId is required/);
+    expect(await update([{ taskId: a.id, position: "top", anchorTaskId: b.id }])).toMatch(/does not apply/);
+    expect(await update([{ taskId: a.id, title: "x", anchorTaskId: b.id }])).toMatch(/only applies/);
+    expect(await update([{ taskId: a.id, position: "after", anchorTaskId: a.id }])).toMatch(/itself/);
+    expect(await update([{ taskId: a.id, position: "after", anchorTaskId: done.id }])).toMatch(/not an incomplete/);
+    expect(await update([{ taskId: a.id, position: "after", anchorTaskId: other.id }])).toMatch(/not an incomplete/);
+    expect(await update([{ taskId: done.id, position: "top" }])).toMatch(/Completed tasks cannot be positioned/);
+    expect(await update([{ taskId: a.id, isCompleted: true, position: "top" }])).toMatch(/Completed tasks/);
+    expect(await update([{ taskId: a.id }])).toMatch(/at least one/);
+    expect(
+      await update([
+        { taskId: a.id, title: "x" },
+        { taskId: a.id, position: "top" }
+      ])
+    ).toMatch(/more than once/);
 
-    // Nothing changed: newest first.
-    const { tasks } = await call<{ tasks: TaskSummary[] }>(client, "get_tasks", { listId: list.id });
-    expect(tasks.map(task => task.title)).toEqual(["B", "A"]);
+    // A valid update alongside an invalid one is not applied either.
+    const error = await update([
+      { taskId: a.id, title: "Renamed" },
+      { taskId: b.id, position: "after", anchorTaskId: other.id }
+    ]);
+    expect(error).toContain("No changes were made");
+    expect(error).toContain(`updates[1] (${b.id})`);
+    expect(await titlesIn(client, list.id)).toEqual(["B", "A"]);
   });
 
-  test("reorder_tasks refuses smart lists and other users' lists", async () => {
-    expect(await callExpectingError(client, "reorder_tasks", { listId: "today", taskIds: [] })).toMatch(/smart list/);
+  test("update_tasks validates anchors against earlier updates in the batch", async () => {
+    const list = await createList({ title: "Work", createdById: router.user.id });
+    const anchor = await createOne(client, { title: "Anchor" });
+    const moving = await createOne(client, { title: "Moving" });
 
-    const stranger = await createRouter();
-    const strangersList = await createList({ title: "Private", createdById: stranger.user.id });
-    const [secret] = await createTask({ title: "Secret", listId: strangersList.id, createdById: stranger.user.id });
-    expect(
-      await callExpectingError(client, "reorder_tasks", { listId: strangersList.id, taskIds: [secret.id] })
-    ).toMatch(/not found/);
+    // The anchor only joins the list in the first update.
+    await call(client, "update_tasks", {
+      updates: [
+        { taskId: anchor.id, listId: list.id },
+        { taskId: moving.id, listId: list.id, position: "before", anchorTaskId: anchor.id }
+      ]
+    });
+    expect(await titlesIn(client, list.id)).toEqual(["Moving", "Anchor"]);
   });
 
   test("Tasks in other users' lists are not accessible", async () => {
@@ -378,7 +490,9 @@ describe("MCP task tools", () => {
     const [secret] = await createTask({ title: "Secret", listId: strangersList.id, createdById: stranger.user.id });
 
     expect(await callExpectingError(client, "get_task", { taskId: secret.id })).toMatch(/not found/);
-    expect(await callExpectingError(client, "update_task", { taskId: secret.id, title: "Mine" })).toMatch(/not found/);
+    expect(
+      await callExpectingError(client, "update_tasks", { updates: [{ taskId: secret.id, title: "Mine" }] })
+    ).toMatch(/not found/);
     expect((await getTaskById(secret.id))!.title).toBe("Secret");
   });
 
@@ -388,8 +502,8 @@ describe("MCP task tools", () => {
     await updateListMembers(list.id, [router.user.id, member.user.id]);
     const memberClient = await connect(member);
 
-    const task = await call<TaskSummary>(memberClient, "create_task", { title: "Buy milk", listId: list.id });
-    await call(client, "update_task", { taskId: task.id, isCompleted: true });
+    const task = await createOne(memberClient, { title: "Buy milk", listId: list.id });
+    await updateOne(client, { taskId: task.id, isCompleted: true });
 
     // Each actor's notifier pings the *other* members of the shared list.
     expect(member.notifier.send).toHaveBeenCalledWith(
