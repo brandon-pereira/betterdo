@@ -39,13 +39,12 @@ const Task = forwardRef<HTMLButtonElement, Props>(
         {isLoading ? (
           <Loader color="#202020" size="1.7rem" isVisible={true} />
         ) : (
-          <CheckboxHitArea onClick={e => e.stopPropagation()}>
+          <CheckboxHitArea onClick={e => e.stopPropagation()} {...touchEvents}>
             <Checkbox
               type="checkbox"
               aria-label={`Mark ${title} ${isCompleted ? "incomplete" : "complete"}`}
               onChange={onToggleTaskCompletion}
               checked={isCompleted}
-              {...touchEvents}
             />
           </CheckboxHitArea>
         )}

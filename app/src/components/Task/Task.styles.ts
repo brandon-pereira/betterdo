@@ -21,7 +21,6 @@ export const CheckboxHitArea = styled.label`
 `;
 
 export const Checkbox = styled.input`
-  touch-action: none;
   margin: 0;
   height: 2rem;
   width: 2rem;
@@ -104,6 +103,13 @@ export const Container = styled.button`
   flex-shrink: 0;
   z-index: 0;
   position: relative;
+  /* On touch, long pressing starts a drag, not text selection or the iOS callout.
+     Elsewhere the text stays selectable, so tasks can be copied. */
+  @media (pointer: coarse) {
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
   &[data-loading="true"] {
     opacity: 0.5;
     pointer-events: none;

@@ -1,6 +1,7 @@
-import { useMemo } from "react";
+import { memo, useMemo } from "react";
 import { CSS } from "@dnd-kit/utilities";
 import { useSortable } from "@dnd-kit/sortable";
+import type { DraggableAttributes, DraggableSyntheticListeners } from "@dnd-kit/core";
 
 import { AnimatedRow } from "./TaskList.styles";
 
@@ -24,23 +25,72 @@ interface SortableItemProps {
   onExitComplete?: (taskId: string) => void;
 }
 
-function SortableItem({ id, task, index, measureRef, style, isHidden, isExiting, onExitComplete }: SortableItemProps) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+function SortableItem({ id, isExiting, ...props }: SortableItemProps) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging, isSorting } = useSortable({
     id,
     disabled: isExiting
   });
 
+  // Every task re-renders as a task is dragged; only pass along what changes when it moves
+  return (
+    <SortableRow
+      {...props}
+      isExiting={isExiting}
+      attributes={attributes}
+      listeners={listeners}
+      setNodeRef={setNodeRef}
+      transform={CSS.Transform.toString(transform)}
+      transition={transition}
+      isDragging={isDragging}
+      isSorting={isSorting}
+    />
+  );
+}
+
+interface SortableRowProps extends Omit<SortableItemProps, "id"> {
+  attributes: DraggableAttributes;
+  listeners: DraggableSyntheticListeners;
+  setNodeRef: (element: HTMLElement | null) => void;
+  transform?: string;
+  transition?: string;
+  isDragging: boolean;
+  /** Whether any task is being dragged */
+  isSorting: boolean;
+}
+
+const SortableRow = memo(function SortableRow({
+  task,
+  index,
+  measureRef,
+  style,
+  isHidden,
+  isExiting,
+  onExitComplete,
+  attributes,
+  listeners,
+  setNodeRef,
+  transform,
+  transition,
+  isDragging,
+  isSorting
+}: SortableRowProps) {
+  // Touch drags start with a long press anywhere on the task; the mouse and keyboard use the checkbox
+  const { onTouchStart, ...handleListeners } = listeners || {};
+
   const containerProps: React.ButtonHTMLAttributes<HTMLButtonElement> = useMemo(
     () => ({
       style: {
-        transform: CSS.Transform.toString(transform),
-        transition,
+        transform,
+        // Jumps straight to where it'll drop; easing would trail behind while the list scrolls
+        transition: isDragging ? undefined : transition,
         pointerEvents: isDragging ? "none" : "all",
-        zIndex: isDragging ? 1 : undefined
+        // Marks where the task will drop, while a copy of it follows the pointer
+        opacity: isDragging ? 0.35 : undefined
       },
+      onTouchStart: onTouchStart as React.TouchEventHandler<HTMLButtonElement> | undefined,
       ...attributes
     }),
-    [attributes, transform, transition, isDragging]
+    [attributes, onTouchStart, transform, transition, isDragging]
   );
 
   return (
@@ -52,14 +102,15 @@ function SortableItem({ id, task, index, measureRef, style, isHidden, isExiting,
       style={isHidden ? hiddenStyle : style}
       // Disable animations because ghost element prob did this already.
       // Exiting tasks stay put; layout measuring would interrupt their exit animation.
-      layout={!task.isTemporaryTask && !isExiting}
+      // Sorting moves tasks itself, and they're already in place when dropped.
+      layout={!task.isTemporaryTask && !isExiting && !isSorting}
       animate={isExiting ? completedExit : undefined}
       onAnimationComplete={isExiting ? () => onExitComplete?.(task.id) : undefined}
       transition={rowTransition}
     >
-      <Task ref={setNodeRef} containerProps={containerProps} touchEvents={listeners} {...task} />
+      <Task ref={setNodeRef} containerProps={containerProps} touchEvents={handleListeners} {...task} />
     </AnimatedRow>
   );
-}
+});
 
 export default SortableItem;

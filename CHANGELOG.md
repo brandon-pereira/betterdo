@@ -1,5 +1,11 @@
 # Changelog
 
+## v8.5.0 (2026-12-04)
+
+- Improvements to MCP Server (tool improvements)
+- Internal API refactoring to improve maintainability and performance (especially between MCP and API Servers)
+- Improve task drag and drop performance and UX
+
 ## v8.4.0 (2026-11-18)
 
 - Move app to be local first. Changes will now be synced to server when online again.

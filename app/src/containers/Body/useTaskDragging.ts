@@ -1,9 +1,21 @@
 import { useCallback, useState } from "react";
-import { PointerSensor, KeyboardSensor, useSensor, useSensors } from "@dnd-kit/core";
-import type { DragEndEvent, DragStartEvent } from "@dnd-kit/core";
+import { MouseSensor, TouchSensor, KeyboardSensor, useSensor, useSensors } from "@dnd-kit/core";
+import type { DragCancelEvent, DragEndEvent, DragStartEvent } from "@dnd-kit/core";
 import { sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 
 import { vibrate } from "@utilities/haptics";
+
+const isTouchEvent = (event: Event | null) => typeof TouchEvent !== "undefined" && event instanceof TouchEvent;
+
+// A long press that drops without moving would otherwise "click" the task, opening it
+const suppressNextClick = () => {
+  const suppress = (event: MouseEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+  };
+  window.addEventListener("click", suppress, { capture: true, once: true });
+  setTimeout(() => window.removeEventListener("click", suppress, { capture: true }), 400);
+};
 
 /**
  * Drag and drop sorting for a list's tasks. Without `onSortEnd` the tasks can't be dragged.
@@ -11,10 +23,17 @@ import { vibrate } from "@utilities/haptics";
  */
 function useTaskDragging(ids: string[], onSortEnd?: (payload: { oldIndex: number; newIndex: number }) => void) {
   const sensors = useSensors(
-    useSensor(PointerSensor, {
+    useSensor(MouseSensor, {
       activationConstraint: {
         delay: 100,
         tolerance: 50
+      }
+    }),
+    // A long press, so swiping still scrolls the list
+    useSensor(TouchSensor, {
+      activationConstraint: {
+        delay: 250,
+        tolerance: 8
       }
     }),
     useSensor(KeyboardSensor, {
@@ -30,11 +49,16 @@ function useTaskDragging(ids: string[], onSortEnd?: (payload: { oldIndex: number
     setActiveId(String(event.active.id));
   }, []);
 
-  const onDragCancel = useCallback(() => setActiveId(null), []);
+  const onDragCancel = useCallback((event: DragCancelEvent) => {
+    setActiveId(null);
+    if (isTouchEvent(event.activatorEvent)) {
+      suppressNextClick();
+    }
+  }, []);
 
   const onDragEnd = useCallback(
     (event: DragEndEvent) => {
-      setActiveId(null);
+      onDragCancel(event);
       const { active, over } = event;
       if (onSortEnd && active && over && active.id !== over.id) {
         vibrate("tap");
@@ -43,7 +67,7 @@ function useTaskDragging(ids: string[], onSortEnd?: (payload: { oldIndex: number
         return onSortEnd({ oldIndex, newIndex });
       }
     },
-    [ids, onSortEnd]
+    [ids, onSortEnd, onDragCancel]
   );
 
   return {
