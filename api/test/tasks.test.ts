@@ -1,15 +1,8 @@
 import { describe, test, expect, vi, beforeAll, beforeEach } from "vitest";
 import createRouter, { type RouterOptions } from "./helpers/createRouter.js";
 import { createList, getListById, isUserAuthorizedToAccessList, updateListMembers } from "../src/services/lists.js";
-import {
-  createTask,
-  createTaskWithNotification,
-  deleteTaskWithNotification,
-  updateTask,
-  updateTaskWithNotification,
-  getTaskById,
-  getTasks
-} from "../src/services/tasks.js";
+import { createTask, createTaskWithNotification, updateTask, getTaskById, getTasks } from "../src/services/tasks.js";
+import { deleteTaskForUser, updateTaskForUser } from "../src/controllers/tasks.js";
 import { testDb } from "./helpers/setup.js";
 import { tasks } from "../src/schema/task.js";
 import { eq } from "drizzle-orm";
@@ -236,18 +229,21 @@ describe("Tasks route list access", () => {
   test("Can't create a task in another user's list", async () => {
     const res = await sendToTasksApi("PUT", "/", { listId: otherListId, title: "Intruder" });
     expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: "Invalid List ID" });
     expect(await getTasks({ listId: otherListId })).toHaveLength(0);
   });
 
   test("Rejects a malformed list ID instead of erroring", async () => {
     const res = await sendToTasksApi("PUT", "/", { listId: "not-a-list", title: "Bad" });
     expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: "Invalid List ID" });
   });
 
   test("Can't move a task into another user's list", async () => {
     const [task] = await createTask({ listId: validListId, title: "Stay put", createdById: router.user.id });
     const res = await sendToTasksApi("POST", `/${task.id}`, { listId: otherListId });
     expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: "Invalid List ID" });
     expect((await getTaskById(task.id))?.listId).toBe(validListId);
   });
 
@@ -270,8 +266,13 @@ describe("Tasks route list access", () => {
 
   test("Can't update or delete a task in another user's list", async () => {
     const [task] = await createTask({ listId: otherListId, title: "Not mine", createdById: router.user.id });
-    expect((await sendToTasksApi("POST", `/${task.id}`, { isCompleted: true })).status).toBe(403);
-    expect((await sendToTasksApi("DELETE", `/${task.id}`, {})).status).toBe(403);
+    for (const res of [
+      await sendToTasksApi("POST", `/${task.id}`, { isCompleted: true }),
+      await sendToTasksApi("DELETE", `/${task.id}`, {})
+    ]) {
+      expect(res.status).toBe(403);
+      expect(await res.json()).toEqual({ error: "Unauthorized access to this task" });
+    }
     const unchanged = await getTaskById(task.id);
     expect(unchanged?.isCompleted).toBe(false);
   });
@@ -283,27 +284,55 @@ describe("Tasks route list access", () => {
     expect(await getTaskById(task.id)).toBeUndefined();
   });
 
-  test("Updating without a loaded task still checks list access", async () => {
+  test("The task controllers check list access for every caller", async () => {
     const [task] = await createTask({ listId: otherListId, title: "Still not mine", createdById: router.user.id });
-    await expect(updateTaskWithNotification(task.id, { isCompleted: true }, router)).rejects.toThrow(
-      "User is not authorized to access task"
-    );
-    await expect(deleteTaskWithNotification(task.id, router)).rejects.toThrow("User is not authorized to access task");
-    expect(await getTaskById(task.id)).toBeDefined();
+    await expect(updateTaskForUser(router, task.id, { isCompleted: true })).rejects.toMatchObject({
+      code: "task_forbidden",
+      status: 403
+    });
+    await expect(deleteTaskForUser(router, task.id)).rejects.toMatchObject({ code: "task_forbidden", status: 403 });
+    expect(await getTaskById(task.id)).toMatchObject({ isCompleted: false });
   });
 
-  test("Updating or deleting a missing task without a loaded task fails", async () => {
+  test("The task controllers reject missing tasks", async () => {
     const missing = "00000000-0000-4000-8000-000000000000";
-    await expect(updateTaskWithNotification(missing, { isCompleted: true }, router)).rejects.toThrow("Invalid Task ID");
-    await expect(deleteTaskWithNotification(missing, router)).rejects.toThrow("Invalid Task ID");
+    const notFound = { code: "task_not_found", status: 404 };
+    await expect(updateTaskForUser(router, missing, { isCompleted: true })).rejects.toMatchObject(notFound);
+    await expect(deleteTaskForUser(router, missing)).rejects.toMatchObject(notFound);
   });
 
   test("Returns not found for a missing or malformed task ID", async () => {
     const missing = "00000000-0000-4000-8000-000000000000";
-    expect((await sendToTasksApi("POST", `/${missing}`, { isCompleted: true })).status).toBe(404);
-    expect((await sendToTasksApi("POST", "/not-a-task", { isCompleted: true })).status).toBe(404);
-    expect((await sendToTasksApi("DELETE", `/${missing}`, {})).status).toBe(404);
-    expect((await sendToTasksApi("DELETE", "/not-a-task", {})).status).toBe(404);
+    for (const res of [
+      await sendToTasksApi("POST", `/${missing}`, { isCompleted: true }),
+      await sendToTasksApi("POST", "/not-a-task", { isCompleted: true }),
+      await sendToTasksApi("DELETE", `/${missing}`, {}),
+      await sendToTasksApi("DELETE", "/not-a-task", {})
+    ]) {
+      expect(res.status).toBe(404);
+      expect(await res.json()).toEqual({ error: "Task not found" });
+    }
+  });
+
+  test("Gets the details of tasks the user can access, and only those", async () => {
+    const [task] = await createTask({ listId: validListId, title: "Look at me", createdById: router.user.id });
+    const res = await sendToTasksApi("GET", `/${task.id}`, undefined);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({
+      id: task.id,
+      title: "Look at me",
+      listId: validListId,
+      createdBy: { id: router.user.id, firstName: "unitTest" }
+    });
+
+    const [secret] = await createTask({ listId: otherListId, title: "Secret", createdById: router.user.id });
+    const forbidden = await sendToTasksApi("GET", `/${secret.id}`, undefined);
+    expect(forbidden.status).toBe(403);
+    expect(await forbidden.json()).toEqual({ error: "Unauthorized access to this task" });
+
+    const missing = await sendToTasksApi("GET", "/00000000-0000-4000-8000-000000000000", undefined);
+    expect(missing.status).toBe(404);
+    expect(await missing.json()).toEqual({ error: "Task not found" });
   });
 });
 

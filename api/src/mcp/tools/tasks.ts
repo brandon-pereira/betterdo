@@ -1,15 +1,17 @@
 import z from "zod";
 import type { McpServer } from "@modelcontextprotocol/server";
-import { getListById, isUserAuthorizedToAccessList, resolveListId } from "../../services/lists.js";
-import { getCustomListById, isCustomList, modifyTaskForCustomList } from "../../services/customLists.js";
+import { getListForUser } from "../../controllers/lists.js";
 import {
-  createTaskWithNotification,
-  getTaskById,
-  getTaskDetailById,
-  getTaskNotes,
-  placeTask,
-  updateTaskWithNotification
-} from "../../services/tasks.js";
+  createTaskForUser,
+  getTaskDetailForUser,
+  placeTaskForUser,
+  resolveNewTaskList,
+  updateTaskForUser
+} from "../../controllers/tasks.js";
+import { ControllerError } from "../../controllers/errors.js";
+import { isCustomList } from "../../services/customLists.js";
+import { getListWithMemberIds } from "../../services/lists.js";
+import { getTaskNotes } from "../../services/tasks.js";
 import { calendarDateToDueDate } from "../../utils/dueDate.js";
 import {
   calendarDateSchema,
@@ -24,10 +26,11 @@ import {
   toolError,
   toolResult,
   toTaskSummary,
+  toToolErrorMessage,
+  withToolErrors,
   writableListIdSchema
 } from "../schemas.js";
-import type { tasks } from "../../schema/task.js";
-import type { TaskPlacement } from "../../services/tasks.js";
+import type { Priority } from "@betterdo/shared/types";
 import type { McpContext } from "../context.js";
 
 const NOTES_DESCRIPTION =
@@ -35,34 +38,54 @@ const NOTES_DESCRIPTION =
 
 const MAX_BATCH_SIZE = 100;
 
-interface TaskState {
-  listId: string;
+const taskUpdateSchema = z
+  .object({
+    taskId: taskIdSchema,
+    title: taskTitleSchema.optional(),
+    isCompleted: z.boolean().optional(),
+    priority: prioritySchema.optional(),
+    dueDate: calendarDateSchema.nullable().optional(),
+    notes: z.string().nullable().optional(),
+    listId: writableListIdSchema.optional().describe("Move the task to this list."),
+    position: z
+      .enum(["top", "bottom", "before", "after"])
+      .optional()
+      .describe("Where to place the task among the incomplete tasks of its (new) list."),
+    anchorTaskId: taskIdSchema
+      .optional()
+      .describe('Required when position is "before" or "after": the task to place this one next to.')
+  })
+  // Mistakes that don't depend on the tasks themselves are caught before anything is applied
+  .superRefine(({ taskId, position, anchorTaskId, ...fields }, ctx) => {
+    const fail = (message: string) => ctx.addIssue({ code: "custom", message });
+    const hasChanges = Object.values(fields).some(value => value !== undefined);
+    if (!hasChanges && position === undefined) fail("Provide at least one field to update.");
+    if (position === undefined && anchorTaskId !== undefined) {
+      fail('anchorTaskId only applies with position "before" or "after".');
+    }
+    if ((position === "top" || position === "bottom") && anchorTaskId !== undefined) {
+      fail(`anchorTaskId does not apply to position "${position}".`);
+    }
+    if ((position === "before" || position === "after") && anchorTaskId === undefined) {
+      fail(`anchorTaskId is required when position is "${position}".`);
+    }
+    if (anchorTaskId === taskId) fail("A task cannot be positioned relative to itself.");
+    if (position !== undefined && fields.isCompleted === true) fail("Completed tasks cannot be positioned.");
+  });
+
+interface ListTask {
+  id: string;
+  title: string;
+  listId?: string;
   isCompleted: boolean;
+  priority: Priority | null;
+  dueDate: Date | null;
+  completedAt: Date | null;
+  notes?: string | null;
 }
 
-export function registerTaskTools(server: McpServer, { user, notifier }: McpContext) {
-  const notifyContext = { notifier, user: { id: user.id, name: user.name } };
-
-  const taskNotFound = (taskId: string) => toolError(`Task "${taskId}" not found.`);
-  const listNotFoundMessage = (listId: string) => `List "${listId}" not found. Use get_lists to find valid list IDs.`;
-  const listNotFound = (listId: string) => toolError(listNotFoundMessage(listId));
-  const batchError = (errors: string[]) => toolError(["No changes were made.", ...errors].join("\n"));
-
-  // Resolves a writable list ID (or "inbox") to a list the user can access,
-  // caching lookups since a batch usually targets the same few lists.
-  function createListResolver() {
-    const cache = new Map<string, Promise<string | null>>();
-    return (rawListId: string) => {
-      let resolved = cache.get(rawListId);
-      if (!resolved) {
-        resolved = resolveListId(user.id, rawListId).then(async listId =>
-          (await isUserAuthorizedToAccessList({ userId: user.id, listId })) ? listId : null
-        );
-        cache.set(rawListId, resolved);
-      }
-      return resolved;
-    };
-  }
+export function registerTaskTools(server: McpServer, context: McpContext) {
+  const { user } = context;
 
   server.registerTool(
     "get_tasks",
@@ -85,40 +108,28 @@ export function registerTaskTools(server: McpServer, { user, notifier }: McpCont
       }),
       annotations: { readOnlyHint: true, openWorldHint: false }
     },
-    async ({ listId: rawListId, includeCompleted = false, includeNotes = false }) => {
-      if (isCustomList(rawListId)) {
-        const list = await getCustomListById(rawListId, includeCompleted, { user });
-        if (!list) return listNotFound(rawListId);
-        const summarize = (task: (typeof list.tasks)[number]) => ({
-          ...toTaskSummary(task),
-          ...(includeNotes && { notes: task.notes ?? null })
+    async ({ listId, includeCompleted = false, includeNotes = false }) =>
+      withToolErrors({ listId }, async () => {
+        const list = await getListForUser(user, listId, includeCompleted);
+        const isSmart = isCustomList(list.id);
+        const listTasks: ListTask[] = list.tasks;
+        const completedTasks: ListTask[] = list.completedTasks;
+        // Smart lists already include notes; other lists only load them when asked
+        const notes =
+          includeNotes && !isSmart
+            ? await getTaskNotes([...listTasks, ...completedTasks].map(task => task.id))
+            : undefined;
+        const summarize = (task: ListTask) => ({
+          ...toTaskSummary({ ...task, listId: task.listId ?? list.id }),
+          ...(includeNotes && { notes: (notes ? notes.get(task.id) : task.notes) ?? null })
         });
         return toolResult({
-          list: { id: list.id, title: list.title, type: "smart" },
-          tasks: list.tasks.map(summarize),
-          completedTasks: list.completedTasks.map(summarize),
-          completedTaskCount: includeCompleted ? list.completedTasks.length : list.additionalTasks
+          list: { id: list.id, title: list.title, type: isSmart ? "smart" : list.type },
+          tasks: listTasks.map(summarize),
+          completedTasks: completedTasks.map(summarize),
+          completedTaskCount: includeCompleted ? completedTasks.length : list.additionalTasks
         });
-      }
-
-      const listId = await resolveListId(user.id, rawListId);
-      const list = await getListById({ userId: user.id, listId, includeCompleted });
-      if (!list) return listNotFound(rawListId);
-
-      const notes = includeNotes
-        ? await getTaskNotes([...list.tasks, ...list.completedTasks].map(task => task.id))
-        : undefined;
-      const summarize = (task: (typeof list.tasks)[number]) => ({
-        ...toTaskSummary({ ...task, listId: list.id }),
-        ...(notes && { notes: notes.get(task.id) ?? null })
-      });
-      return toolResult({
-        list: { id: list.id, title: list.title, type: list.type },
-        tasks: list.tasks.map(summarize),
-        completedTasks: list.completedTasks.map(summarize),
-        completedTaskCount: includeCompleted ? list.completedTasks.length : list.additionalTasks
-      });
-    }
+      })
   );
 
   server.registerTool(
@@ -130,30 +141,26 @@ export function registerTaskTools(server: McpServer, { user, notifier }: McpCont
       outputSchema: taskDetailSchema,
       annotations: { readOnlyHint: true, openWorldHint: false }
     },
-    async ({ taskId }) => {
-      const task = await getTaskDetailById(taskId);
-      if (!task) return taskNotFound(taskId);
-
-      // getListById doubles as the membership check: non-members get null.
-      const list = await getListById({ userId: user.id, listId: task.listId });
-      if (!list) return taskNotFound(taskId);
-
-      const { createdBy } = task;
-      return toolResult({
-        ...toTaskSummary(task),
-        notes: task.notes,
-        createdAt: toIsoString(task.creationDate),
-        updatedAt: toIsoString(task.updatedAt),
-        createdBy: createdBy
-          ? {
-              id: createdBy.id,
-              name: `${createdBy.firstName} ${createdBy.lastName}`.trim(),
-              email: createdBy.email ?? null
-            }
-          : null,
-        list: { id: list.id, title: list.title }
-      });
-    }
+    async ({ taskId }) =>
+      withToolErrors({ taskId }, async () => {
+        const task = await getTaskDetailForUser(user, taskId);
+        const list = await getListWithMemberIds(task.listId);
+        const { createdBy } = task;
+        return toolResult({
+          ...toTaskSummary(task),
+          notes: task.notes,
+          createdAt: toIsoString(task.creationDate),
+          updatedAt: toIsoString(task.updatedAt),
+          createdBy: createdBy
+            ? {
+                id: createdBy.id,
+                name: `${createdBy.firstName} ${createdBy.lastName}`.trim(),
+                email: createdBy.email ?? null
+              }
+            : null,
+          list: { id: task.listId, title: list?.title ?? "" }
+        });
+      })
   );
 
   server.registerTool(
@@ -183,41 +190,40 @@ export function registerTaskTools(server: McpServer, { user, notifier }: McpCont
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }
     },
     async ({ tasks: inputs }) => {
-      const resolveList = createListResolver();
+      // A batch usually targets the same few lists
+      const resolved = new Map<string, ReturnType<typeof resolveNewTaskList>>();
+      const resolveList = (listId: string) => {
+        if (!resolved.has(listId)) resolved.set(listId, resolveNewTaskList(user, listId));
+        return resolved.get(listId)!;
+      };
+
+      // Every list is checked before anything is created, so a bad one creates nothing
       const errors: string[] = [];
-      const payloads: (typeof tasks.$inferInsert)[] = [];
-
-      for (const [index, { title, listId: rawListId = "inbox", dueDate, priority, notes }] of inputs.entries()) {
-        let target: string = rawListId;
-        let smartListDefaults: Partial<typeof tasks.$inferInsert> = {};
-        if (isCustomList(rawListId)) {
-          smartListDefaults = modifyTaskForCustomList(rawListId, {}, { user });
-          target = "inbox";
+      const planned = [];
+      for (const [index, { title, listId = "inbox", dueDate, priority, notes }] of inputs.entries()) {
+        try {
+          const { listId: targetListId, defaults } = await resolveList(listId);
+          planned.push({
+            listId: targetListId,
+            fields: {
+              ...defaults,
+              // Explicit arguments win over smart list defaults.
+              ...(dueDate !== undefined && { dueDate: calendarDateToDueDate(dueDate) }),
+              ...(priority !== undefined && { priority }),
+              ...(notes !== undefined && { notes }),
+              title
+            }
+          });
+        } catch (err) {
+          errors.push(`tasks[${index}]: ${toToolErrorMessage(err, { listId })}`);
         }
-
-        const listId = await resolveList(target);
-        if (!listId) {
-          errors.push(`tasks[${index}]: ${listNotFoundMessage(rawListId)}`);
-          continue;
-        }
-
-        payloads.push({
-          ...smartListDefaults,
-          // Explicit arguments win over smart list defaults.
-          ...(dueDate !== undefined && { dueDate: calendarDateToDueDate(dueDate) }),
-          ...(priority !== undefined && { priority }),
-          ...(notes !== undefined && { notes }),
-          title,
-          listId,
-          createdById: user.id
-        });
       }
-      if (errors.length) return batchError(errors);
+      if (errors.length) return toolError(["No changes were made.", ...errors].join("\n"));
 
       // Each new task lands on top, so create the last one first.
       const created = [];
-      for (const payload of payloads.toReversed()) {
-        created.unshift(await createTaskWithNotification(payload, notifyContext));
+      for (const { listId, fields } of planned.toReversed()) {
+        created.unshift(await createTaskForUser(context, listId, fields));
       }
       return toolResult({ tasks: created.map(toTaskSummary) });
     }
@@ -235,147 +241,58 @@ export function registerTaskTools(server: McpServer, { user, notifier }: McpCont
         "anchorTaskId (an incomplete task in the same list). Other tasks keep their relative order. Updates apply " +
         'in array order, so to place several tasks together, position the first and put each next one "after" ' +
         "the previous. Smart lists cannot be reordered; their order follows each task's own list.\n" +
-        `If any update is invalid, none are applied. ${NOTES_DESCRIPTION}`,
+        "If an update fails, the ones before it stay applied and the rest are skipped; the error says which " +
+        `update failed. Malformed updates (e.g. a missing anchorTaskId) fail before any are applied. ${NOTES_DESCRIPTION}`,
       inputSchema: z.object({
         updates: z
-          .array(
-            z.object({
-              taskId: taskIdSchema,
-              title: taskTitleSchema.optional(),
-              isCompleted: z.boolean().optional(),
-              priority: prioritySchema.optional(),
-              dueDate: calendarDateSchema.nullable().optional(),
-              notes: z.string().nullable().optional(),
-              listId: writableListIdSchema.optional().describe("Move the task to this list."),
-              position: z
-                .enum(["top", "bottom", "before", "after"])
-                .optional()
-                .describe("Where to place the task among the incomplete tasks of its (new) list."),
-              anchorTaskId: taskIdSchema
-                .optional()
-                .describe('Required when position is "before" or "after": the task to place this one next to.')
-            })
-          )
+          .array(taskUpdateSchema)
           .min(1)
           .max(MAX_BATCH_SIZE)
+          .refine(updates => new Set(updates.map(update => update.taskId)).size === updates.length, {
+            message: "A task appears more than once. Combine its changes into a single update."
+          })
       }),
       outputSchema: z.object({ tasks: z.array(taskSummarySchema).describe("The updated tasks, in input order") }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false }
     },
     async ({ updates }) => {
-      const resolveList = createListResolver();
-      const errors: string[] = [];
-      const planned: {
-        taskId: string;
-        listId: string;
-        changes: Partial<typeof tasks.$inferInsert>;
-        placement?: TaskPlacement;
-      }[] = [];
-
-      // Simulated state of every task seen so far, so each update is validated
-      // against the effects of the updates before it. Null means inaccessible.
-      const states = new Map<string, TaskState | null>();
-      const loadState = async (taskId: string) => {
-        if (!states.has(taskId)) {
-          const task = await getTaskById(taskId);
-          const accessible = task && (await isUserAuthorizedToAccessList({ userId: user.id, listId: task.listId }));
-          states.set(taskId, accessible ? { listId: task.listId, isCompleted: task.isCompleted } : null);
-        }
-        return states.get(taskId) ?? null;
-      };
-
-      const seen = new Set<string>();
-      for (const [index, update] of updates.entries()) {
-        const { taskId, position, anchorTaskId, listId: rawListId, dueDate, ...fields } = update;
-        const fail = (message: string) => errors.push(`updates[${index}] (${taskId}): ${message}`);
-
-        if (seen.has(taskId)) {
-          fail("Task appears more than once. Combine its changes into a single update.");
-          continue;
-        }
-        seen.add(taskId);
-
-        const current = await loadState(taskId);
-        if (!current) {
-          fail("Task not found.");
-          continue;
-        }
-
-        const changes: Partial<typeof tasks.$inferInsert> = {};
-        if (fields.title !== undefined) changes.title = fields.title;
-        if (fields.isCompleted !== undefined) changes.isCompleted = fields.isCompleted;
-        if (fields.priority !== undefined) changes.priority = fields.priority;
-        if (fields.notes !== undefined) changes.notes = fields.notes;
-        if (dueDate !== undefined) changes.dueDate = dueDate === null ? null : calendarDateToDueDate(dueDate);
-
-        if (rawListId !== undefined) {
-          const listId = await resolveList(rawListId);
-          if (!listId) {
-            fail(listNotFoundMessage(rawListId));
-            continue;
-          }
-          changes.listId = listId;
-        }
-
-        if (Object.keys(changes).length === 0 && position === undefined) {
-          fail("Provide at least one field to update.");
-          continue;
-        }
-
-        const next: TaskState = {
-          listId: changes.listId ?? current.listId,
-          isCompleted: changes.isCompleted ?? current.isCompleted
+      const updated = [];
+      for (const [index, { taskId, position, anchorTaskId, dueDate, ...fields }] of updates.entries()) {
+        const changes = {
+          ...fields,
+          ...(dueDate !== undefined && { dueDate: dueDate === null ? null : calendarDateToDueDate(dueDate) })
         };
-        states.set(taskId, next);
-
-        let placement: TaskPlacement | undefined;
-        if (position === undefined) {
-          if (anchorTaskId !== undefined) {
-            fail('anchorTaskId only applies with position "before" or "after".');
-            continue;
+        let changedFields = false;
+        try {
+          let task;
+          if (Object.values(changes).some(value => value !== undefined)) {
+            task = await updateTaskForUser(context, taskId, changes);
+            changedFields = true;
           }
-        } else if (next.isCompleted) {
-          fail("Completed tasks cannot be positioned.");
-          continue;
-        } else if (position === "top" || position === "bottom") {
-          if (anchorTaskId !== undefined) {
-            fail(`anchorTaskId does not apply to position "${position}".`);
-            continue;
+          if (position !== undefined) {
+            const placement =
+              position === "top" || position === "bottom" ? { position } : { position, anchorTaskId: anchorTaskId! };
+            task = await placeTaskForUser(user, taskId, placement);
           }
-          placement = { position };
-        } else {
-          if (anchorTaskId === undefined) {
-            fail(`anchorTaskId is required when position is "${position}".`);
-            continue;
+          updated.push(task!);
+        } catch (err) {
+          // Unexpected failures (e.g. the database) still report what was already applied
+          let message;
+          if (err instanceof ControllerError) {
+            message = toToolErrorMessage(err, { taskId, listId: fields.listId });
+          } else {
+            console.error("[api] mcp: update_tasks failed", err);
+            message = "Something went wrong saving this update.";
           }
-          if (anchorTaskId === taskId) {
-            fail("A task cannot be positioned relative to itself.");
-            continue;
-          }
-          const anchor = await loadState(anchorTaskId);
-          if (!anchor || anchor.isCompleted || anchor.listId !== next.listId) {
-            fail(`Anchor "${anchorTaskId}" is not an incomplete task in the same list.`);
-            continue;
-          }
-          placement = { position, anchorTaskId };
+          const applied = [
+            updated.length > 0 && `The ${updated.length} update(s) before it were applied.`,
+            changedFields && "Its other fields were changed, but it wasn't positioned.",
+            updated.length === 0 && !changedFields && "No changes were made."
+          ].filter(Boolean);
+          return toolError([`updates[${index}] (${taskId}): ${message}`, ...applied].join("\n"));
         }
-
-        planned.push({ taskId, listId: next.listId, changes, placement });
       }
-      if (errors.length) return batchError(errors);
-
-      for (const { taskId, listId, changes, placement } of planned) {
-        if (Object.keys(changes).length > 0) await updateTaskWithNotification(taskId, changes, notifyContext);
-        if (placement) await placeTask(taskId, listId, placement);
-      }
-
-      const results = await Promise.all(planned.map(({ taskId }) => getTaskById(taskId)));
-      return toolResult({
-        tasks: results.map(task => {
-          if (!task) throw new Error("Task disappeared during update");
-          return toTaskSummary(task);
-        })
-      });
+      return toolResult({ tasks: updated.map(toTaskSummary) });
     }
   );
 }

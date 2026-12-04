@@ -11,6 +11,7 @@ import mcpApi from "./routes/mcp.js";
 import mcpSessionsApi from "./routes/mcpSessions.js";
 import wrappedApi from "./routes/wrapped.js";
 import { getNotifier } from "./notifier.js";
+import { handleApiError } from "./utils/handleApiError.js";
 
 // Last-resort guard: transient DB failures (e.g. Postgres not up yet when pm2
 // starts the app) can surface as unhandled rejections from background timers
@@ -39,10 +40,7 @@ app.use(
 
 // Any error thrown from a route (including DB failures) lands here instead of
 // crashing or hanging the request.
-app.onError((err, c) => {
-  console.error("[api]", err);
-  return c.json({ error: "Internal server error" }, 500);
-});
+app.onError(handleApiError);
 
 app.on(["POST", "GET"], "/api/auth/**", c => auth.handler(c.req.raw));
 // OAuth discovery for MCP clients lives at the server root (RFC 8414 / RFC 9728):

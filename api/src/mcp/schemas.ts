@@ -2,6 +2,7 @@ import z from "zod";
 import { PRIORITIES } from "@betterdo/shared/constants";
 import { listTitleSchema, prioritySchema, taskTitleSchema } from "@betterdo/shared/validation";
 import { CUSTOM_LISTS } from "../services/customLists.js";
+import { ControllerError } from "../controllers/errors.js";
 import { dueDateToCalendarDate } from "../utils/dueDate.js";
 import type { Priority } from "@betterdo/shared/types";
 
@@ -106,4 +107,29 @@ export function toolError(message: string) {
     content: [{ type: "text" as const, text: message }],
     isError: true
   };
+}
+
+/** Words a controller error for the model, naming the IDs involved. Rethrows anything unexpected. */
+export function toToolErrorMessage(err: unknown, ids: { listId?: string; taskId?: string }) {
+  if (!(err instanceof ControllerError)) throw err;
+  switch (err.code) {
+    case "list_not_found":
+      return `List "${ids.listId}" not found. Use get_lists to find valid list IDs.`;
+    case "task_not_found":
+    case "task_forbidden":
+      return `Task "${ids.taskId}" not found.`;
+    case "smart_list_readonly":
+      return `"${ids.listId}" is a smart list and cannot be modified.`;
+    default:
+      return err.message;
+  }
+}
+
+/** Runs a tool, returning controller errors (not found, no access, ...) as tool errors. */
+export async function withToolErrors<T>(ids: { listId?: string; taskId?: string }, run: () => Promise<T>) {
+  try {
+    return await run();
+  } catch (err) {
+    return toolError(toToolErrorMessage(err, ids));
+  }
 }

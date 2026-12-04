@@ -4,7 +4,7 @@ import { db } from "../db.js";
 import { tasks } from "../schema/task.js";
 import { listMembers } from "../schema/list.js";
 import { notifyAboutSharedList } from "../helpers/notify.js";
-import { getListForNotifications } from "./lists.js";
+import { getListWithMemberIds } from "./lists.js";
 import type { Notifier } from "../notifier.js";
 
 export function getTasks({ listId }: { listId: string }) {
@@ -76,6 +76,9 @@ export async function reorderTasks(listId: string, taskIds: string[]) {
 export type TaskPlacement =
   { position: "top" | "bottom"; anchorTaskId?: undefined } | { position: "before" | "after"; anchorTaskId: string };
 
+/** The requested placement doesn't fit the list (e.g. the anchor isn't one of its incomplete tasks). */
+export class TaskPlacementError extends Error {}
+
 // Moves one incomplete task within its list's incomplete tasks, leaving the
 // relative order of every other task untouched.
 export async function placeTask(taskId: string, listId: string, { position, anchorTaskId }: TaskPlacement) {
@@ -85,13 +88,13 @@ export async function placeTask(taskId: string, listId: string, { position, anch
     columns: { id: true, position: true }
   });
   const currentPositions = new Map(currentTasks.map(t => [t.id, t.position]));
-  if (!currentPositions.has(taskId)) throw new Error("Task is not an incomplete task in this list");
+  if (!currentPositions.has(taskId)) throw new TaskPlacementError("Task is not an incomplete task in this list");
   const order = currentTasks.map(t => t.id).filter(id => id !== taskId);
 
   let index = position === "top" ? 0 : order.length;
   if (anchorTaskId !== undefined) {
     const anchorIndex = order.indexOf(anchorTaskId);
-    if (anchorIndex === -1) throw new Error("Anchor task is not an incomplete task in this list");
+    if (anchorIndex === -1) throw new TaskPlacementError("Anchor task is not an incomplete task in this list");
     index = position === "before" ? anchorIndex : anchorIndex + 1;
   }
 
@@ -127,16 +130,6 @@ export async function getTaskForUser(taskId: string, userId: string) {
     .where(eq(tasks.id, taskId))
     .limit(1);
   return row && { task: row.task, isMember: row.memberId !== null };
-}
-
-async function getAccessibleTask(taskId: string, userId: string, loadedTask?: TaskRow) {
-  if (loadedTask) {
-    return loadedTask;
-  }
-  const result = await getTaskForUser(taskId, userId);
-  if (!result) throw new Error("Invalid Task ID");
-  if (!result.isMember) throw new Error("User is not authorized to access task");
-  return result.task;
 }
 
 // Populated detail view of a task, matching the shape the app expects
@@ -198,7 +191,7 @@ export async function createTaskWithNotification(payload: typeof tasks.$inferIns
       return existing;
     }
   }
-  const [[task], list] = await Promise.all([createTask(payload), getListForNotifications(payload.listId)]);
+  const [[task], list] = await Promise.all([createTask(payload), getListWithMemberIds(payload.listId)]);
   if (list) {
     notifyAboutSharedList(`${context.user.name} added ${task.title} to ${list.title}.`, list, context);
   }
@@ -206,17 +199,14 @@ export async function createTaskWithNotification(payload: typeof tasks.$inferIns
 }
 
 /**
- * Updates a task and notifies the rest of a shared list. Pass `loadedTask` when the
- * caller has already loaded the task and checked the user can access it.
+ * Updates a task and notifies the rest of a shared list. Takes the task as loaded
+ * by the caller, which has already checked the user can access it.
  */
 export async function updateTaskWithNotification(
-  taskId: string,
+  existingTask: TaskRow,
   updates: Partial<typeof tasks.$inferInsert>,
-  context: NotifyContext,
-  loadedTask?: TaskRow
+  context: NotifyContext
 ) {
-  const existingTask = await getAccessibleTask(taskId, context.user.id, loadedTask);
-
   const isCompleting = updates.isCompleted === true && !existingTask.isCompleted;
   if (updates.isCompleted !== undefined && existingTask.isCompleted !== updates.isCompleted) {
     // Stamp completion time when transitioning incomplete -> complete, and
@@ -225,8 +215,8 @@ export async function updateTaskWithNotification(
   }
 
   const [[updatedTask], list] = await Promise.all([
-    updateTask(taskId, updates),
-    getListForNotifications(existingTask.listId)
+    updateTask(existingTask.id, updates),
+    getListWithMemberIds(existingTask.listId)
   ]);
 
   if (list) {
@@ -239,11 +229,12 @@ export async function updateTaskWithNotification(
   return updatedTask;
 }
 
-/** Deletes a task and notifies the rest of a shared list. See `updateTaskWithNotification` for `loadedTask`. */
-export async function deleteTaskWithNotification(taskId: string, context: NotifyContext, loadedTask?: TaskRow) {
-  const existingTask = await getAccessibleTask(taskId, context.user.id, loadedTask);
-
-  const [[deletedTask], list] = await Promise.all([deleteTask(taskId), getListForNotifications(existingTask.listId)]);
+/** Deletes a task and notifies the rest of a shared list. Takes the task as loaded by the caller, like `updateTaskWithNotification`. */
+export async function deleteTaskWithNotification(existingTask: TaskRow, context: NotifyContext) {
+  const [[deletedTask], list] = await Promise.all([
+    deleteTask(existingTask.id),
+    getListWithMemberIds(existingTask.listId)
+  ]);
 
   if (list) {
     notifyAboutSharedList(`${context.user.name} deleted ${deletedTask.title} from ${list.title}.`, list, context);

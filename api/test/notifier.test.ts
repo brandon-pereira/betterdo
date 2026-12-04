@@ -2,11 +2,8 @@ import { describe, test, expect, beforeAll, afterEach, vi, type Mock } from "vit
 import createRouter, { type RouterOptions } from "./helpers/createRouter.js";
 import { updateUser } from "../src/services/users.js";
 import { createList, updateListMembers, getListById } from "../src/services/lists.js";
-import {
-  createTaskWithNotification,
-  updateTaskWithNotification,
-  deleteTaskWithNotification
-} from "../src/services/tasks.js";
+import { createTaskWithNotification } from "../src/services/tasks.js";
+import { deleteTaskForUser, updateTaskForUser } from "../src/controllers/tasks.js";
 
 afterEach(() => {
   vi.clearAllMocks();
@@ -69,7 +66,7 @@ describe("Notifier", () => {
       );
       // reset notification from creation
       (user1.notifier.send as Mock).mockReset();
-      await updateTaskWithNotification(task.id, { isCompleted: true }, user1);
+      await updateTaskForUser(user1, task.id, { isCompleted: true });
       expect(user1.notifier.send).toHaveBeenCalledTimes(1);
       const payload = (user1.notifier.send as Mock).mock.calls[0];
       expect(payload[0]).toBe(user2.user.id);
@@ -84,7 +81,7 @@ describe("Notifier", () => {
       );
       // reset notification from creation
       (user1.notifier.send as Mock).mockReset();
-      await updateTaskWithNotification(task.id, { title: "new" }, user1);
+      await updateTaskForUser(user1, task.id, { title: "new" });
       expect(user1.notifier.send).toHaveBeenCalledTimes(1);
       const payload = (user1.notifier.send as Mock).mock.calls[0];
       expect(payload[0]).toBe(user2.user.id);
@@ -96,10 +93,10 @@ describe("Notifier", () => {
         { title: "again", listId: sharedList!.id, createdById: user1.user.id },
         user1
       );
-      await updateTaskWithNotification(task.id, { isCompleted: true }, user1);
+      await updateTaskForUser(user1, task.id, { isCompleted: true });
       (user1.notifier.send as Mock).mockReset();
 
-      await updateTaskWithNotification(task.id, { isCompleted: false }, user1);
+      await updateTaskForUser(user1, task.id, { isCompleted: false });
       expect(user1.notifier.send).toHaveBeenCalledTimes(1);
       const payload = (user1.notifier.send as Mock).mock.calls[0];
       expect(payload[0]).toBe(user2.user.id);
@@ -116,7 +113,7 @@ describe("Notifier", () => {
       );
       (user1.notifier.send as Mock).mockReset();
 
-      await updateTaskWithNotification(task.id, { isCompleted: true }, user1);
+      await updateTaskForUser(user1, task.id, { isCompleted: true });
       const recipients = (user1.notifier.send as Mock).mock.calls.map(call => call[0]);
       expect(recipients).toHaveLength(2);
       expect(recipients).toEqual(expect.arrayContaining([user2.user.id, user3.user.id]));
@@ -131,7 +128,7 @@ describe("Notifier", () => {
       );
       // reset notification from creation
       (user1.notifier.send as Mock).mockReset();
-      await deleteTaskWithNotification(task.id, user1);
+      await deleteTaskForUser(user1, task.id);
       expect(user1.notifier.send).toHaveBeenCalledTimes(1);
       const payload = (user1.notifier.send as Mock).mock.calls[0];
       expect(payload[0]).toBe(user2.user.id);

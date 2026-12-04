@@ -3,7 +3,8 @@ import { eq } from "drizzle-orm";
 import { testDb } from "./helpers/setup.js";
 import createRouter, { type RouterOptions } from "./helpers/createRouter.js";
 import { createList } from "../src/services/lists.js";
-import { createTask, getTaskById, updateTaskWithNotification } from "../src/services/tasks.js";
+import { createTask, getTaskById } from "../src/services/tasks.js";
+import { updateTaskForUser } from "../src/controllers/tasks.js";
 import { getWrapped } from "../src/services/wrapped.js";
 import { wrappedPeriodSchema } from "../src/validators/wrapped.js";
 import { tasks } from "../src/schema/task.js";
@@ -240,7 +241,7 @@ describe("BetterDo Wrapped", () => {
     const [task] = await createTask({ listId, title: "Finish me", createdById: router.user.id });
     expect((await getTaskById(task.id))?.completedAt).toBeNull();
 
-    await updateTaskWithNotification(task.id, { isCompleted: true }, router);
+    await updateTaskForUser(router, task.id, { isCompleted: true });
     const completed = await getTaskById(task.id);
     expect(completed?.isCompleted).toBe(true);
     expect(completed?.completedAt).toBeInstanceOf(Date);
@@ -248,10 +249,10 @@ describe("BetterDo Wrapped", () => {
 
   test("clears completedAt when a task is re-opened", async () => {
     const [task] = await createTask({ listId, title: "Reopen me", createdById: router.user.id });
-    await updateTaskWithNotification(task.id, { isCompleted: true }, router);
+    await updateTaskForUser(router, task.id, { isCompleted: true });
     expect((await getTaskById(task.id))?.completedAt).toBeInstanceOf(Date);
 
-    await updateTaskWithNotification(task.id, { isCompleted: false }, router);
+    await updateTaskForUser(router, task.id, { isCompleted: false });
     expect((await getTaskById(task.id))?.completedAt).toBeNull();
   });
 });

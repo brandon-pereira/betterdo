@@ -172,8 +172,8 @@ export async function getListById({
   };
 }
 
-// Just what shared-list notifications need, without loading the list's tasks.
-export async function getListForNotifications(listId: string) {
+// A list's title and member ids (e.g. for shared-list notifications), without loading its tasks.
+export async function getListWithMemberIds(listId: string) {
   const rows = await db
     .select({ id: lists.id, title: lists.title, memberId: listMembers.userId })
     .from(lists)
@@ -231,7 +231,7 @@ export async function isUserAuthorizedToAccessList({ userId, listId }: { userId:
   return !!result;
 }
 
-export async function getUserInbox(userId: string) {
+async function getUserInbox(userId: string) {
   const [result] = await db
     .select({ id: lists.id })
     .from(lists)
@@ -261,6 +261,9 @@ export async function createInboxForUser(userId: string) {
   });
 }
 
+/** A member update that would remove the list's owner. */
+export class OwnerRemovalError extends Error {}
+
 export async function updateListMembers(listId: string, memberIds: string[]) {
   // Get the list to check ownership
   const list = await db.query.lists.findFirst({
@@ -274,7 +277,7 @@ export async function updateListMembers(listId: string, memberIds: string[]) {
   // Owner must always remain a member (skip if the list has been orphaned by
   // owner deletion — createdById is null in that case).
   if (list.createdById && !memberIds.includes(list.createdById)) {
-    throw new Error("Cannot remove the owner from the list");
+    throw new OwnerRemovalError("Cannot remove the owner from the list");
   }
 
   // Get current members

@@ -1,24 +1,38 @@
 import z from "zod";
 import type { McpServer } from "@modelcontextprotocol/server";
-import {
-  createList,
-  getListById,
-  getListMembers,
-  getUserLists,
-  resolveListId,
-  updateListDetails
-} from "../../services/lists.js";
-import { getAccountsCustomLists, isCustomList } from "../../services/customLists.js";
+import { createListForUser, getListsOverview, updateListForUser } from "../../controllers/lists.js";
+import type { CustomListId } from "../../services/customLists.js";
 import {
   colorSchema,
   listIdSchema,
   listSummarySchema,
   listTitleSchema,
-  toolError,
   toolResult,
+  withToolErrors,
   type ListSummary
 } from "../schemas.js";
 import type { McpContext } from "../context.js";
+
+interface ListLike {
+  id: string;
+  title: string;
+  /** Smart lists use their own ID as their type */
+  type: "inbox" | "default" | CustomListId;
+  color: string;
+  tasks: unknown[];
+  additionalTasks?: number;
+  members: unknown[];
+}
+
+const toListSummary = (list: ListLike): ListSummary => ({
+  id: list.id,
+  title: list.title,
+  type: list.type === "inbox" || list.type === "default" ? list.type : "smart",
+  color: list.color,
+  incompleteTaskCount: list.tasks.length,
+  completedTaskCount: list.additionalTasks ?? 0,
+  memberCount: list.members.length
+});
 
 export function registerListTools(server: McpServer, { user }: McpContext) {
   server.registerTool(
@@ -31,39 +45,7 @@ export function registerListTools(server: McpServer, { user }: McpContext) {
       outputSchema: z.object({ lists: z.array(listSummarySchema) }),
       annotations: { readOnlyHint: true, openWorldHint: false }
     },
-    async () => {
-      const [userLists, customLists] = await Promise.all([
-        getUserLists({ userId: user.id }),
-        getAccountsCustomLists({ user })
-      ]);
-
-      const summaries: ListSummary[] = await Promise.all(
-        userLists.map(async list => ({
-          id: list.id,
-          title: list.title,
-          type: list.type,
-          color: list.color,
-          incompleteTaskCount: list.tasks.length,
-          completedTaskCount: list.additionalTasks,
-          memberCount: (await getListMembers(list.id)).length
-        }))
-      );
-
-      const smartLists: ListSummary[] = customLists.map(list => ({
-        id: list.id,
-        title: list.title,
-        type: "smart",
-        color: list.color,
-        incompleteTaskCount: list.tasks.length,
-        completedTaskCount: list.additionalTasks,
-        memberCount: 1
-      }));
-
-      // Same ordering as the app sidebar: inbox, smart lists, then the rest.
-      const inbox = summaries.filter(list => list.type === "inbox");
-      const others = summaries.filter(list => list.type !== "inbox");
-      return toolResult({ lists: [...inbox, ...smartLists, ...others] });
-    }
+    async () => toolResult({ lists: (await getListsOverview(user)).map(toListSummary) })
   );
 
   server.registerTool(
@@ -79,7 +61,7 @@ export function registerListTools(server: McpServer, { user }: McpContext) {
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }
     },
     async ({ title, color }) => {
-      const list = await createList({ title, color, createdById: user.id });
+      const list = await createListForUser(user, { title, color });
       return toolResult({
         id: list.id,
         title: list.title,
@@ -97,40 +79,26 @@ export function registerListTools(server: McpServer, { user }: McpContext) {
     {
       title: "Update list",
       description: "Rename a list or change its color. Smart lists cannot be modified.",
-      inputSchema: z.object({
-        listId: listIdSchema,
-        title: listTitleSchema.optional(),
-        color: colorSchema.optional()
-      }),
+      inputSchema: z
+        .object({
+          listId: listIdSchema,
+          title: listTitleSchema.optional(),
+          color: colorSchema.optional()
+        })
+        .refine(({ title, color }) => title !== undefined || color !== undefined, {
+          message: "Provide at least one of title or color to update."
+        }),
       outputSchema: listSummarySchema,
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false }
     },
-    async ({ listId: rawListId, title, color }) => {
-      if (isCustomList(rawListId)) {
-        return toolError(`"${rawListId}" is a smart list and cannot be modified.`);
-      }
-      if (title === undefined && color === undefined) {
-        return toolError("Provide at least one of title or color to update.");
-      }
-
-      const listId = await resolveListId(user.id, rawListId);
-      if (!(await getListById({ userId: user.id, listId }))) {
-        return toolError(`List "${rawListId}" not found.`);
-      }
-
-      await updateListDetails(listId, { title, color });
-      const list = await getListById({ userId: user.id, listId });
-      if (!list) throw new Error("List disappeared during update");
-
-      return toolResult({
-        id: list.id,
-        title: list.title,
-        type: list.type,
-        color: list.color,
-        incompleteTaskCount: list.tasks.length,
-        completedTaskCount: list.additionalTasks,
-        memberCount: list.members.length
-      } satisfies ListSummary);
-    }
+    async ({ listId, title, color }) =>
+      withToolErrors({ listId }, async () => {
+        const list = await updateListForUser(user, listId, {
+          ...(title !== undefined && { title }),
+          ...(color !== undefined && { color })
+        });
+        if (!list) throw new Error("List disappeared during update");
+        return toolResult(toListSummary(list));
+      })
   );
 }

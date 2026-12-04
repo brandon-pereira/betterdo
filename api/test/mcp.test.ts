@@ -303,7 +303,7 @@ describe("MCP task tools", () => {
 
     expect(
       await callExpectingError(client, "update_tasks", { updates: [{ taskId: task.id, listId: strangersList.id }] })
-    ).toMatch(/not found/);
+    ).toContain(`List "${strangersList.id}" not found.`);
     expect((await getTaskById(task.id))!.listId).not.toBe(strangersList.id);
   });
 
@@ -434,7 +434,7 @@ describe("MCP task tools", () => {
     expect(await titlesIn(client, shared.id)).toEqual(["X", "Y"]);
   });
 
-  test("update_tasks rejects invalid positions and applies nothing", async () => {
+  test("update_tasks rejects invalid positions", async () => {
     const list = await createList({ title: "Chores", createdById: router.user.id });
     const a = await createOne(client, { title: "A", listId: list.id });
     const b = await createOne(client, { title: "B", listId: list.id });
@@ -459,14 +459,41 @@ describe("MCP task tools", () => {
       ])
     ).toMatch(/more than once/);
 
-    // A valid update alongside an invalid one is not applied either.
+    // A malformed update stops the whole batch before anything is applied.
+    const malformed = await update([
+      { taskId: a.id, title: "Renamed" },
+      { taskId: b.id, position: "after" }
+    ]);
+    expect(malformed).toMatch(/anchorTaskId is required/);
+    expect(await titlesIn(client, list.id)).toEqual(["B", "A"]);
+  });
+
+  test("update_tasks stops at the first update that fails, keeping the ones before it", async () => {
+    const list = await createList({ title: "Chores", createdById: router.user.id });
+    const a = await createOne(client, { title: "A", listId: list.id });
+    const b = await createOne(client, { title: "B", listId: list.id });
+    const other = await createOne(client, { title: "Elsewhere" });
+    const update = (updates: Record<string, unknown>[]) => callExpectingError(client, "update_tasks", { updates });
+
     const error = await update([
       { taskId: a.id, title: "Renamed" },
-      { taskId: b.id, position: "after", anchorTaskId: other.id }
+      { taskId: b.id, position: "after", anchorTaskId: other.id },
+      { taskId: other.id, title: "Skipped" }
     ]);
-    expect(error).toContain("No changes were made");
     expect(error).toContain(`updates[1] (${b.id})`);
-    expect(await titlesIn(client, list.id)).toEqual(["B", "A"]);
+    expect(error).toMatch(/not an incomplete/);
+    expect(error).toContain("The 1 update(s) before it were applied.");
+    expect(await titlesIn(client, list.id)).toEqual(["B", "Renamed"]);
+    expect((await getTaskById(other.id))!.title).toBe("Elsewhere");
+
+    // A failed position after the task's own fields changed says so
+    const partial = await update([{ taskId: b.id, title: "B!", position: "after", anchorTaskId: other.id }]);
+    expect(partial).toContain("Its other fields were changed, but it wasn't positioned.");
+    expect((await getTaskById(b.id))!.title).toBe("B!");
+
+    expect(await update([{ taskId: other.id, position: "after", anchorTaskId: a.id }])).toContain(
+      "No changes were made."
+    );
   });
 
   test("update_tasks validates anchors against earlier updates in the batch", async () => {
