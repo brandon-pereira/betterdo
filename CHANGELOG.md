@@ -1,12 +1,15 @@
 # Changelog
 
-## v8.5.0 (2026-12-04)
+## v8.5.0 · 🤖 MCP Server Stable
 
-- Improvements to MCP Server (tool improvements)
+- Move MCP Server to Stable
+- Added better tools for agents
 - Internal API refactoring to improve maintainability and performance (especially between MCP and API Servers)
 - Improve task drag and drop performance and UX
+- Add back confetti animation that was broken
+- Better changelog rendering
 
-## v8.4.0 (2026-11-18)
+## v8.4.0 · 🛜 Local First (2026-11-18)
 
 - Move app to be local first. Changes will now be synced to server when online again.
 - Redesign nav to promote recap view
@@ -16,10 +19,10 @@
 - Increase check box hit box (shout-out Emma for feedback!)
 - Refactor task list component logic to be more maintainable
 
-## v8.3.0 (2026-11-03)
+## v8.3.0 · 🎁 Wrapped (2026-11-03)
 
-- Add experimental mcp server support
 - Added BetterDo Wrapped (Monthly, Yearly, All Time)
+- Add experimental mcp server support
 - Redesigned Settings screen
 - Redesigned nav styles
 - Add app skelton when starting up
@@ -30,7 +33,7 @@
 - Improve exit modal animations
 - Remove react-helmet-async in favor of a lightweight alternative
 
-## v8.2.0 (2026-10-03)
+## v8.2.0 · 📝 Smarter Notes (2026-10-03)
 
 - Migrated styling from styled-components to Linaria (zero-runtime, build-time extracted CSS)
 - Fix bug when editing task on mobile
@@ -43,7 +46,7 @@
 - Improved checklists in notes: one-click start from an empty note, strike through checked items, drag to reorder, and undo/redo support
 - Remove subtasks and replace with improved notes experience
 
-## v8.1.0 (2026-10-01)
+## v8.1.0 · 💾 Autosave (2026-10-01)
 
 - Ditch mantine in favor of custom-built components
 - Added ability to link Google account to Password account (enabling easier migration to new auth system)
@@ -55,7 +58,7 @@
 - Improve auth/account settings ux
 - Fix custom list toggles clobbering each other when switched rapidly
 
-## v8.0.0 (2026-09-01)
+## v8.0.0 · 🏗️ Fresh Foundations (2026-09-01)
 
 - Rebuilt the API from the ground up on Hono, Drizzle, and Postgres (dropping Express and MongoDB)
 - Migrated authentication to Better Auth
@@ -67,7 +70,7 @@
 - Use Gravatar for default profile pictures
 - [Internal] Introduced end-to-end test coverage for the new API using Vitest
 
-## v7.1.0 (2026-01-10)
+## v7.1.0 · ✍️ Rich Text Notes (2026-01-10)
 
 - Migrate rich text editor from basic text area to rich text editor (via TipTap)
 
@@ -75,7 +78,7 @@
 
 - Add Monochrome icon to manifest for better PWA support on some platforms
 
-## v7.0.0 (2025-07-20)
+## v7.0.0 · 📦 Monorepo (2025-07-20)
 
 - Moved to a monorepo structure
 - Dropped `@loadable/component` in favour of `React.lazy`
@@ -91,30 +94,30 @@
 
 - Improve performance of large lists by using `content-visibility: auto`
 
-## v6.5.0 (2024-02-16)
+## v6.5.0 · 🍎 Add to Dock (2024-02-16)
 
 - Add support for Safari "Add to Dock" feature
 - Add support for themed Safari colors
 - Bump Dependencies
 
-## v6.4.0 (2023-10-28)
+## v6.4.0 · 🚚 New Hosting (2023-10-28)
 
 - [Internal] Change Hosting Provider
 - [Internal] Update Dependencies
 - [Internal] Remove Babel from build process
 - [Internal] Bump node to 18
 
-## v6.3.0 (2023-10-09)
+## v6.3.0 · 🌍 Time Zones (2023-10-09)
 
 - Fix bugs when timezone banner active
 - Ability to suppress timezone notifications
 - Better confetti
 
-## v6.2.0 (2023-03-11)
+## v6.2.0 · 👆 Swipe Nav (2023-03-11)
 
 - Swipe the hamburger nav left or right to quickly change lists on mobile
 
-## v6.1.0 (2023-03-03)
+## v6.1.0 · 🎉 Confetti (2023-03-03)
 
 - Add confetti animation when clearing lists (Thanks for the suggestion Emma!)
 
@@ -148,7 +151,7 @@
 
 - Fix subtask UX on mobile
 
-## v6.0.0 (2022-11-01)
+## v6.0.0 · ⚡ Vite & React 18 (2022-11-01)
 
 - Upgrade from Snowpack to Vite since that seems to be the industry standard these days
 - Upgrade to React 18
@@ -164,7 +167,7 @@
 
 - [Accessibility] Measure color contrast to ensure screens are always visible & accessible
 
-## v5.5.0 (2022-03-01)
+## v5.5.0 · 🔗 Deep Links (2022-03-01)
 
 - Upgraded `react-router` to v6.
 - Migrated modal animations to Framer Motion
@@ -176,7 +179,7 @@
 - We're now 100% Typescript!
 - Minor bug fixes throughout app
 
-## v5.4.0 (2022-01-20)
+## v5.4.0 · 📱 Play Store (2022-01-20)
 
 - We're now in the [Android Play Store](https://play.google.com/store/apps/details?id=app.betterdo.twa&hl=en_CA&gl=US), leveraging a TWA for the deploy process.
 - Front-end is now primarily written in TypeScript, more migrations to follow.
@@ -194,7 +197,7 @@
 
 - Improvements to animations on switching lists and adding/completing tasks
 
-## v5.3.0 (2022-01-03)
+## v5.3.0 · ✨ Smooth Moves (2022-01-03)
 
 - Fixed issues with this week list
 - Switched animation engines, added animations to tasks load/switching
@@ -206,7 +209,7 @@
 
 - Added animation to completed tasks counter when incrementing
 
-## v5.2.0 (2021-12-17)
+## v5.2.0 · ⏰ Overdue & This Week (2021-12-17)
 
 - Added "Overdue" and "This Week" custom lists
 - Custom lists now display their respective date in the navigation.
@@ -225,7 +228,7 @@
 
 - Fix notification icon being broken
 
-## v5.1.0 (2021-10-20)
+## v5.1.0 · 🔧 Tune-Up (2021-10-20)
 
 - Added back sorting to subtasks
 - Automated deploys to production
@@ -233,7 +236,7 @@
 - Initial plumbing for Typescript migration
 - Various Bug Fixes
 
-## v5.0.0 (2021-10-09)
+## v5.0.0 · 🪶 Lighter & Faster (2021-10-09)
 
 - Significantly faster development boot times thanks to Snowpack
 - Significantly smaller bundle size by only supporting modern browsers
@@ -245,13 +248,13 @@
 - Dropped `date-fns` dependency in favour of vanilla Javascript relative time formatting
 - Dependency upgrades
 
-## v4.2.0 (2021-09-28)
+## v4.2.0 · 🛠️ TypeScript Backend (2021-09-28)
 
 - Backend Re-written in TypeScript (no feature changes)
 - Push notification when toggling Notifications on from off in settings
 - Fix some style regressions introduced dark mode
 
-## v4.1.0 (2021-07-25)
+## v4.1.0 · 🌙 Dark Mode (2021-07-25)
 
 - Dark Mode 🔦
 - Optimizations to reordering task logic
@@ -273,7 +276,7 @@
 - Improve "Completed Tasks" button styling
 - Began implementing changelog injection
 
-## v4.0.0 (2021-02-14)
+## v4.0.0 · 🎨 Redesign (2021-02-14)
 
 - Initial v4 release.
 - Features redesigned frontend infrastructure and styling.
@@ -283,16 +286,16 @@
 - Rebuild frontend service worker logic, migrating to WorkerBox
 - Now completely leveraging React Hooks
 
-## v3.0.0 (2020-01-03)
+## v3.0.0 · 🔄 The Overhaul (2020-01-03)
 
 - Complete overhaul of BetterDo.
 - Migrate from PHP to Node
 - Migrate from Angular to React
 
-## v2.0.0 (2015-08-31)
+## v2.0.0 · 🅰️ Angular (2015-08-31)
 
 - Rebuild application using Angular
 
-## v1.0.0 (2013-06-13)
+## v1.0.0 · 🌱 Hello World (2013-06-13)
 
 - Initial launch of application leveraging PHP and jQuery
