@@ -34,11 +34,66 @@ export const ChangeLog = styled.div`
   border-radius: 1rem;
   margin-top: 2rem;
   max-height: 30vh;
-  h1 {
-    margin-bottom: 1rem;
+`;
+
+export const Release = styled.details`
+  border-bottom: 1px solid rgba(127, 127, 127, 0.25);
+  &:last-child {
+    border-bottom: none;
   }
-  h2 {
-    font-weight: bold;
+  &[open] > summary svg {
+    transform: rotate(90deg);
+  }
+  &[data-patch] > summary {
+    padding: 0.3rem 0;
+    font-size: 0.8rem;
+    opacity: 0.75;
+  }
+  &[data-patch] > summary span:first-of-type {
+    font-weight: normal;
+  }
+  &[data-patch] > summary span:last-of-type {
+    font-size: inherit;
+  }
+  &[data-patch] > summary svg {
+    width: 12px;
+    height: 12px;
+  }
+`;
+
+export const ReleaseSummary = styled.summary`
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 0;
+  cursor: pointer;
+  list-style: none;
+  &::-webkit-details-marker {
+    display: none;
+  }
+  svg {
+    flex-shrink: 0;
+    opacity: 0.6;
+    transition: transform 0.15s ease;
+  }
+`;
+
+export const ReleaseTitle = styled.span`
+  font-weight: bold;
+`;
+
+export const ReleaseMeta = styled.span`
+  margin-left: auto;
+  font-size: 0.85rem;
+  opacity: 0.6;
+  white-space: nowrap;
+`;
+
+export const ReleaseBody = styled.div`
+  padding: 0 0 0.75rem 1.5rem;
+  ul {
+    margin: 0;
+    padding-left: 1.25rem;
   }
   a {
     color: ${theme.colors.general.blue};
