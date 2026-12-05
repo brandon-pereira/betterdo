@@ -10,6 +10,7 @@ import useListDetails from "@hooks/useListDetails";
 import useCurrentListId from "@hooks/useCurrentListId";
 import useModifyList from "@hooks/useModifyList";
 import useCompletedTasks from "@hooks/useCompletedTasks";
+import useListJustCleared from "@hooks/useListJustCleared";
 import type Task from "@customTypes/task";
 
 // Started eagerly (not on first render) so these chunks download in parallel
@@ -31,6 +32,7 @@ function Body() {
   const { list, loading, error } = useListDetails(currentListId);
   const [isCompletedTasksIncluded, setIncludeCompletedTasks] = useCompletedTasks();
   const modifyList = useModifyList();
+  const isJustCleared = useListJustCleared(list.id, list.tasks?.length);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const onSortEnd = useCallback(
@@ -94,7 +96,7 @@ function Body() {
         <AnimatePresence initial={false}>
           {isAllCaughtUp && (
             <Suspense>
-              <AllCaughtUpBanner />
+              <AllCaughtUpBanner celebrate={isJustCleared} />
             </Suspense>
           )}
         </AnimatePresence>

@@ -1,7 +1,7 @@
 import { styled } from "@linaria/react";
 import BaseReactCanvasConfetti from "react-canvas-confetti";
 import { colord } from "colord";
-import { useEffect, useRef, useState } from "react";
+import type { CreateTypes } from "canvas-confetti";
 
 import BetterDo from "@components/Icon/svgs/betterdo.svg";
 import BaseBanner from "@components/Banner";
@@ -28,41 +28,36 @@ const ReactCanvasConfetti = styled(BaseReactCanvasConfetti)`
   height: 100vh;
 `;
 
-export default function AllCaughtUpBanner() {
+interface Props {
+  celebrate: boolean;
+}
+
+export default function AllCaughtUpBanner({ celebrate }: Props) {
   const currentListId = useCurrentListId();
   const { error, list } = useListDetails(currentListId);
-  const prevTaskLength = useRef(list?.tasks?.length || 0);
-  const prevListId = useRef(list?.id);
-  const [triggerFire, setState] = useState(0);
-
-  // Essentially, only fire the animation if
-  // the list hasn't changed and tasks went from not 0 to 0
-  useEffect(() => {
-    if (prevListId.current === list.id && list?.tasks?.length === 0 && prevTaskLength.current !== 0) {
-      setState(s => s + 1);
-    }
-    prevListId.current = list?.id;
-    prevTaskLength.current = list?.tasks?.length || 0;
-  }, [list]);
 
   if (list.tasks?.length !== 0 || error) {
     return null;
   }
 
+  // Called once, when the canvas mounts
+  const fireOnMount = (confetti: CreateTypes | null) => {
+    if (!confetti || !celebrate) return;
+    confetti({
+      colors:
+        list?.color && list?.type === "default"
+          ? [list.color, colord(list.color).darken(0.5).toHex(), colord(list.color).lighten(0.5).toHex()]
+          : ["#228BE6", "#66A80F", "#F03E3E", "#FAB005"],
+      particleCount: 50,
+      shapes: ["square"],
+      spread: 80,
+      scalar: 1.8
+    });
+  };
+
   return (
     <Wrapper>
-      <ReactCanvasConfetti
-        colors={
-          list?.color && list?.type === "default"
-            ? [list.color, colord(list.color).darken(0.5).toHex(), colord(list.color).lighten(0.5).toHex()]
-            : ["#228BE6", "#66A80F", "#F03E3E", "#FAB005"]
-        }
-        particleCount={50}
-        shapes={["square"]}
-        spread={80}
-        scalar={1.8}
-        fire={triggerFire}
-      />
+      <ReactCanvasConfetti refConfetti={fireOnMount} />
       <Banner icon={BetterDo} body="You're all caught up!" />
     </Wrapper>
   );
