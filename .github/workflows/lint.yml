@@ -18,11 +18,11 @@ jobs:
     env:
       NODE_ENV: testing
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: echo "NVMRC=$(cat .nvmrc)" >> $GITHUB_OUTPUT
         id: nvm
       - run: corepack enable
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "${{ steps.nvm.outputs.NVMRC }}"
           cache: "yarn"
