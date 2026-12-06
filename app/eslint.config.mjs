@@ -37,16 +37,5 @@ export default tseslint.config(
     languageOptions: {
       ...react.configs.flat.recommended.languageOptions
     }
-  },
-  {
-    // TODO: eslint-plugin-react-hooks 7 enabled the React Compiler rules by
-    // default. Demote the two that currently have violations to warnings so we
-    // can address them incrementally; all other new rules stay at their
-    // recommended-latest severity.
-    files: ["src/**/*.{js,mjs,cjs,jsx,mjsx,ts,tsx,mtsx}"],
-    rules: {
-      "react-hooks/refs": "warn",
-      "react-hooks/set-state-in-effect": "warn"
-    }
   }
 );

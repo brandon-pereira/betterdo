@@ -1,4 +1,4 @@
-import { lazy, Suspense, useRef } from "react";
+import { lazy, Suspense, useState } from "react";
 import { Routes, Route, useLocation } from "react-router-dom";
 import { hasOAuthQuery, isOAuthAuthorizationRequest, useSession } from "@utilities/auth";
 import CoreApp from "./pages/CoreApp";
@@ -20,12 +20,12 @@ const App = () => {
   // Only show the loader on the initial session resolution. Blocking on later
   // background refetches would unmount the current view mid-flow, flashing the
   // login form and wiping in-progress state (e.g. the post-signup screen).
-  const hasResolved = useRef(false);
-  if (!isPending) {
-    hasResolved.current = true;
+  const [hasResolved, setHasResolved] = useState(false);
+  if (!isPending && !hasResolved) {
+    setHasResolved(true);
   }
 
-  if (isPending && !hasResolved.current) {
+  if (isPending && !hasResolved) {
     return <FullScreenLoader />;
   }
 

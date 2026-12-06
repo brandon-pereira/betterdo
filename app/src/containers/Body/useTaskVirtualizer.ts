@@ -42,7 +42,7 @@ function useTaskVirtualizer({ ids, completedTasks, scrollRef, activeIndex }: Opt
     },
     [activeIndex]
   );
-
+  // eslint-disable-next-line react-hooks/incompatible-library
   const virtualizer = useVirtualizer({
     count: ids.length + completedTasks.length,
     getScrollElement: () => scrollRef.current,

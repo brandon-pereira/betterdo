@@ -1,4 +1,4 @@
-import { useRef, useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 
@@ -11,7 +11,7 @@ import useCompletedTasks from "@hooks/useCompletedTasks";
 import { isQueueIdle } from "@utilities/queryClient";
 
 function useListDetails(listId: string) {
-  const previousList = useRef<Partial<List>>({
+  const [previousList, setPreviousList] = useState<Partial<List>>({
     color: DEFAULT_LIST_COLOR,
     tasks: [],
     completedTasks: []
@@ -25,11 +25,9 @@ function useListDetails(listId: string) {
     refetchInterval: () => (isQueueIdle() ? 30000 : false)
   });
 
-  useEffect(() => {
-    if (data && !error) {
-      previousList.current = data;
-    }
-  }, [data, error]);
+  if (data && !error && data !== previousList) {
+    setPreviousList(data);
+  }
 
   useEffect(() => {
     if (error && error.message === "Invalid List ID" && listId !== "inbox") {
@@ -45,7 +43,7 @@ function useListDetails(listId: string) {
   return {
     error,
     loading: Boolean(!data),
-    list: data ? data : previousList.current
+    list: data ? data : previousList
   };
 }
 

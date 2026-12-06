@@ -2,16 +2,14 @@ import { useState, useEffect } from "react";
 import { formatRelative } from "date-fns";
 
 export default function RelativeTime({ date }: { date: Date }) {
-  const [relativeTime, setRelativeTime] = useState(relativeTimeFromDates(date));
+  const [now, setNow] = useState(() => new Date());
   useEffect(() => {
-    // immediately call for side effects in date prop changing
-    setRelativeTime(relativeTimeFromDates(date));
     const interval = setInterval(() => {
-      setRelativeTime(relativeTimeFromDates(date));
+      setNow(new Date());
     }, 30000); // 30s
     return () => clearInterval(interval);
-  }, [date]);
-  return <>{relativeTime}</>;
+  }, []);
+  return <>{relativeTimeFromDates(date, now)}</>;
 }
 
 /**
