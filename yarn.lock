@@ -1924,29 +1924,29 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@dnd-kit/modifiers@npm:^7.0.0":
-  version: 7.0.0
-  resolution: "@dnd-kit/modifiers@npm:7.0.0"
+"@dnd-kit/modifiers@npm:^9.0.0":
+  version: 9.0.0
+  resolution: "@dnd-kit/modifiers@npm:9.0.0"
   dependencies:
     "@dnd-kit/utilities": "npm:^3.2.2"
     tslib: "npm:^2.0.0"
   peerDependencies:
-    "@dnd-kit/core": ^6.1.0
+    "@dnd-kit/core": ^6.3.0
     react: ">=16.8.0"
-  checksum: 10c0/542e1d2b6102a5c826118c36158aab23c5437d24008cab4848b0866d3d850b4410c4f465690767dd1f31fde33a1fa9d238675be70f174c179485ce376f0c8aa6
+  checksum: 10c0/ca8cc9da8296df10774d779c1611074dc327ccc3c49041c102111c98c7f2b2b73b6af5209c0eef6b2fe978ac63dc2a985efa87c85a8d786577304bd2e64cee1d
   languageName: node
   linkType: hard
 
-"@dnd-kit/sortable@npm:^8.0.0":
-  version: 8.0.0
-  resolution: "@dnd-kit/sortable@npm:8.0.0"
+"@dnd-kit/sortable@npm:^10.0.0":
+  version: 10.0.0
+  resolution: "@dnd-kit/sortable@npm:10.0.0"
   dependencies:
     "@dnd-kit/utilities": "npm:^3.2.2"
     tslib: "npm:^2.0.0"
   peerDependencies:
-    "@dnd-kit/core": ^6.1.0
+    "@dnd-kit/core": ^6.3.0
     react: ">=16.8.0"
-  checksum: 10c0/a6066c652b892c6a11320c7d8f5c18fdf723e721e8eea37f4ab657dee1ac5e7ca710ac32ce0712a57fe968bc07c13bcea5d5599d90dfdd95619e162befd4d2fb
+  checksum: 10c0/37ee48bc6789fb512dc0e4c374a96d19abe5b2b76dc34856a5883aaa96c3297891b94cc77bbc409e074dcce70967ebcb9feb40cd9abadb8716fc280b4c7f99af
   languageName: node
   linkType: hard
 
@@ -5093,10 +5093,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@types/canvas-confetti@npm:1.6.0":
-  version: 1.6.0
-  resolution: "@types/canvas-confetti@npm:1.6.0"
-  checksum: 10c0/54e43781be2928233b6babfc0962fe30c625011cb91bd0826bceb7ddc2a3eb2c2333e4cc7e08c3bd52641e7fc2df5e1cc104ae905ff221625273375a7ae5e36d
+"@types/canvas-confetti@npm:^1.6.4":
+  version: 1.9.0
+  resolution: "@types/canvas-confetti@npm:1.9.0"
+  checksum: 10c0/ffe2c674d466b8e13472c81ab2a97056f3433fd40a3513dbc1bb76764e4e7c3ff0a2a58d37b16ea6a245c831077c553db321b069dda6572eab59f2be61137b2e
   languageName: node
   linkType: hard
 
@@ -5909,6 +5909,7 @@ __metadata:
     auth: "npm:^1.7.29"
     better-auth: "npm:^1.7.29"
     better-call: "npm:1.4.6"
+    date-fns: "npm:^4.4.0"
     dotenv: "npm:^17.4.2"
     drizzle-kit: "npm:1.0.0-rc.5-ab785fc"
     drizzle-orm: "npm:1.0.0-rc.5-ab785fc"
@@ -5939,8 +5940,8 @@ __metadata:
     "@better-fetch/fetch": "npm:1.3.3"
     "@betterdo/shared": "npm:1.0.0"
     "@dnd-kit/core": "npm:^6.3.1"
-    "@dnd-kit/modifiers": "npm:^7.0.0"
-    "@dnd-kit/sortable": "npm:^8.0.0"
+    "@dnd-kit/modifiers": "npm:^9.0.0"
+    "@dnd-kit/sortable": "npm:^10.0.0"
     "@linaria/react": "npm:^6"
     "@tanstack/query-async-storage-persister": "npm:^5.108.4"
     "@tanstack/react-form": "npm:^1.33.6"
@@ -5962,7 +5963,7 @@ __metadata:
     better-auth: "npm:^1.7.29"
     better-call: "npm:1.4.6"
     colord: "npm:^2.14.1"
-    date-fns: "npm:^3.6.0"
+    date-fns: "npm:^4.4.0"
     esbuild: "npm:^0.28.2"
     eslint: "npm:^10.16.0"
     eslint-import-resolver-typescript: "npm:^4.4.5"
@@ -5978,7 +5979,7 @@ __metadata:
     radash: "npm:^12.1.1"
     randomcolor: "npm:^0.6.2"
     react: "npm:18.3.1"
-    react-canvas-confetti: "npm:^1.4.0"
+    react-canvas-confetti: "npm:^2.0.7"
     react-dom: "npm:18.3.1"
     react-focus-lock: "npm:^2.13.7"
     react-router-dom: "npm:^6.30.6"
@@ -6692,10 +6693,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"canvas-confetti@npm:1.6.0":
-  version: 1.6.0
-  resolution: "canvas-confetti@npm:1.6.0"
-  checksum: 10c0/aac924eef354af1436a270a2f914eb2e127cf4afef908f3204e94016714043743305755207dfb8cd07bfb191f0684e1d1cd53a8bb20846f896d0a7b4270e534f
+"canvas-confetti@npm:^1.9.2":
+  version: 1.9.4
+  resolution: "canvas-confetti@npm:1.9.4"
+  checksum: 10c0/08f11b5fa20b365922108828d7488f9b3eac2afdf39bc478339268c1250b5215df82682d7074520a3f0f72f4728f9703bbc937dcfe793f196b44e6e8ac0b1f7b
   languageName: node
   linkType: hard
 
@@ -7054,10 +7055,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"date-fns@npm:^3.6.0":
-  version: 3.6.0
-  resolution: "date-fns@npm:3.6.0"
-  checksum: 10c0/0b5fb981590ef2f8e5a3ba6cd6d77faece0ea7f7158948f2eaae7bbb7c80a8f63ae30b01236c2923cf89bb3719c33aeb150c715ea4fe4e86e37dcf06bed42fb6
+"date-fns@npm:^4.4.0":
+  version: 4.4.0
+  resolution: "date-fns@npm:4.4.0"
+  checksum: 10c0/988f0a13db183f5dfc85c36bbb6847a9c135a9225888bbea4005876ec15539a8613c21a07370a4e7ea543918d5a1cafb423c528b42cdbbde5fdfddb178126b21
   languageName: node
   linkType: hard
 
@@ -11477,15 +11478,15 @@ __metadata:
   languageName: node
   linkType: hard
 
-"react-canvas-confetti@npm:^1.4.0":
-  version: 1.4.0
-  resolution: "react-canvas-confetti@npm:1.4.0"
+"react-canvas-confetti@npm:^2.0.7":
+  version: 2.0.7
+  resolution: "react-canvas-confetti@npm:2.0.7"
   dependencies:
-    "@types/canvas-confetti": "npm:1.6.0"
-    canvas-confetti: "npm:1.6.0"
+    "@types/canvas-confetti": "npm:^1.6.4"
+    canvas-confetti: "npm:^1.9.2"
   peerDependencies:
     react: "*"
-  checksum: 10c0/4fe9691a9912bcd8e46675f4b5f44d40bf1b409570043dbff8abed11e4b0dee66ac28507bd139c9f311305815c23d4528b2caf4bb959ade9e50fe51b527a30ec
+  checksum: 10c0/709a0f3c41748018e4c128f2c60db1360b8c5d973d7532d99554adf7bd4b3b377d271b4feab4f7cd9018c9e7baf54138fc324fa1cca2322b89e2d2784f2b06be
   languageName: node
   linkType: hard
 

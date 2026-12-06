@@ -41,8 +41,8 @@ export default function AllCaughtUpBanner({ celebrate }: Props) {
   }
 
   // Called once, when the canvas mounts
-  const fireOnMount = (confetti: CreateTypes | null) => {
-    if (!confetti || !celebrate) return;
+  const fireOnMount = ({ confetti }: { confetti: CreateTypes }) => {
+    if (!celebrate) return;
     confetti({
       colors:
         list?.color && list?.type === "default"
@@ -57,7 +57,7 @@ export default function AllCaughtUpBanner({ celebrate }: Props) {
 
   return (
     <Wrapper>
-      <ReactCanvasConfetti refConfetti={fireOnMount} />
+      <ReactCanvasConfetti onInit={fireOnMount} />
       <Banner icon={BetterDo} body="You're all caught up!" />
     </Wrapper>
   );
