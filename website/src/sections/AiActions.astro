@@ -4,12 +4,16 @@ import ScrollText from "../components/ScrollText.astro";
 
 <div class="container">
   <div>
-    <h2 class="title">Leverage AI to automate your life</h2>
-    <h3 class="subtitle">Get back to the things that matter</h3>
+    <h2 class="title">Already using an AI assistant?</h2>
+    <h3 class="subtitle">
+      Connect Claude, ChatGPT, or any MCP-compatible assistant to BetterDo’s MCP server and manage your lists from the
+      chat.
+    </h3>
     <div class="actions">
-      &#x201CRemind me to{" "}
-      <ScrollText text={["take out the trash", "renew my drivers license", "buy my wife flowers"]} /> every{" "}
-      <ScrollText text={["every 3 days", "every year on October 31st", "every year August 21st"]} />
+      &#x201C
+      <ScrollText
+        text={["Add oat milk and eggs to my groceries", "What's due this week?", "Turn my trip notes into a new list"]}
+      />
       .&#x201D
     </div>
   </div>
@@ -56,8 +60,6 @@ import ScrollText from "../components/ScrollText.astro";
     box-sizing: border-box;
     align-items: center;
     border-radius: calc(4rem + var(--padding));
-    /* height: 20rem; */
-    /* font-family: "DM Serif Display", serif; */
     font-size: 1.25rem;
     line-height: 1.75rem;
     text-align: center;
@@ -70,7 +72,11 @@ import ScrollText from "../components/ScrollText.astro";
 
   .subtitle {
     font-size: 1rem;
-    margin: 0;
+    font-weight: 400;
+    max-width: 600px;
+    margin: 0.5rem auto 1.5rem;
+    text-wrap: balance;
+    opacity: 0.8;
   }
 
   .actions {
@@ -87,6 +93,9 @@ import ScrollText from "../components/ScrollText.astro";
     }
     .title {
       font-size: 2.5rem;
+    }
+    .subtitle {
+      line-height: 1.4;
     }
     .actions {
       height: 5rem;

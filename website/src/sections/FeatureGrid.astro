@@ -1,56 +1,99 @@
+---
+import { Image } from "astro:assets";
+import RecapScreenshot from "../assets/Recap.webp";
+---
+
 <div class="container" id="features">
-  <h2 class="title">Smart Features for People Who Do</h2>
+  <h2 class="title">Everything You Need, Nothing You Don’t</h2>
   <p class="description">
-    BetterDo is more than just a to-do list. It’s a powerful, flexible tool designed to help you stay organized,
-    focused, and in control—with a little help from AI.
+    BetterDo is a to-do list that gets out of your way. It’s quick to pick up, quick to use, and has just enough power
+    to keep the whole household—or the whole team—on track.
   </p>
   <div class="tiles">
-    <div class="tile ai-generated">
-      <div class="icon">✅</div>
-      <h3 class="title">AI-Generated Lists</h3>
+    <div class="tile local-first">
+      <div class="icon">⚡</div>
+      <div class="badges" aria-hidden="true">
+        <span class="badge">
+          <span class="dot offline"></span>Offline
+        </span>
+        <span class="badge">
+          <span class="dot synced"></span>Synced
+        </span>
+      </div>
+      <h3 class="title">Local-First & Offline</h3>
       <p class="description">
-        BetterDo uses AI to suggest and organize your tasks, so you can start with structure—not stress.
+        Your lists live on your device, so BetterDo opens instantly and keeps working without a connection. Changes sync
+        the moment you’re back online.
       </p>
     </div>
 
-    <div class="tile smart-prioritization">
+    <div class="tile smart-lists">
       <div class="icon">🎯</div>
-      <h3 class="title">Smart Prioritization</h3>
-      <p class="description">
-        Automatically sort your tasks by urgency, deadlines, or energy level so you always know what to do next.
-      </p>
-    </div>
-
-    <div class="tile custom-themes">
-      <div class="icon">🎨</div>
-      <h3 class="title">Custom Themes & Layouts</h3>
-      <p class="description">
-        Personalize your workspace with full control over colors, layout, and display preferences to match your style.
-      </p>
+      <h3 class="title">Smart Lists</h3>
+      <p class="description">Pull tasks from every list into one view, so you always know what to do next.</p>
+      <ul class="chips" aria-label="Smart lists">
+        <li>Today</li>
+        <li>Tomorrow</li>
+        <li>Overdue</li>
+        <li>This Week</li>
+        <li>High Priority</li>
+      </ul>
     </div>
 
     <div class="tile shared-lists">
       <div class="icon">👥</div>
       <h3 class="title">Shared Lists</h3>
+      <p class="description">Plan a trip, split the groceries, or run a project together.</p>
+    </div>
+
+    <div class="tile notes">
+      <div class="icon">📝</div>
+      <h3 class="title">Notes & Checklists</h3>
+      <p class="description">Rich notes and checklists on any task, with markdown pasting.</p>
+    </div>
+
+    <div class="tile install">
+      <div class="icon">📱</div>
+      <h3 class="title">Install Anywhere</h3>
       <p class="description">
-        Collaborate with friends, family, or coworkers—share and edit lists together in real-time.
+        Add BetterDo to your phone, tablet, or computer’s home screen. It launches like a native app, no app store
+        required.
       </p>
     </div>
 
-    <div class="tile fast-offline">
-      <div class="icon">⚡</div>
-      <h3 class="title">Fast, Offline-First</h3>
-      <p class="description">
-        BetterDo runs smoothly on any device and keeps working even when you're offline—no lag, no fuss.
-      </p>
+    <div class="tile notifications">
+      <div class="icon">🔔</div>
+      <h3 class="title">Notifications</h3>
+      <p class="description">Know when someone adds or checks off a task on a list you share.</p>
     </div>
 
     <div class="tile open-source">
       <div class="icon">💡</div>
-      <h3 class="title">Open Source & Always Free</h3>
+      <h3 class="title">Open Source & Free</h3>
+      <p class="description">Free forever, with all the code on GitHub.</p>
+      <a class="github-link" href="https://github.com/brandon-pereira/betterdo">
+        View on GitHub →
+      </a>
+    </div>
+
+    <div class="tile passkeys">
+      <div class="icon">🔐</div>
+      <h3 class="title">Passkey Sign-In</h3>
+      <p class="description">Sign in with a passkey, Google, or email and password.</p>
+    </div>
+
+    <div class="tile recap" id="recap">
+      <span class="badge">✨ New</span>
+      <h3 class="title">Your Monthly Recap</h3>
       <p class="description">
-        Fully open-source and free forever. Dive into the code, suggest features, or build your own extensions.
+        Streaks, power days, busiest lists, and everything you got done—by month, year, or all time.
       </p>
+      <div class="recap-screenshot">
+        <Image
+          src={RecapScreenshot}
+          alt="BetterDo monthly recap showing tasks created, tasks completed, longest streak, and most tasks in one day"
+        />
+      </div>
     </div>
   </div>
 </div>
@@ -90,18 +133,108 @@
     gap: 0.2rem;
     & .icon {
       font-size: 3rem;
+      /* Pushes the copy to the bottom of taller tiles */
+      margin-bottom: auto;
+      padding-bottom: 1rem;
     }
     & .title {
       font-size: 1.5rem;
     }
-    &.ai-generated {
+    & .description {
+      margin-bottom: 0;
+    }
+    &.local-first {
       --color: green;
     }
-    &.smart-prioritization {
+    &.smart-lists {
       --color: orange;
     }
-    &.fast-offline {
+    &.install {
       --color: blue;
+    }
+    &.passkeys {
+      --color: #7028e4;
+    }
+    &.open-source {
+      background-image:
+        radial-gradient(circle at 100% 0%, rgba(255, 255, 255, 0.12), transparent 50%),
+        linear-gradient(-40deg, transparent, rgba(0, 0, 0, 0.5));
+    }
+    &.recap {
+      padding-bottom: 0;
+      background-image:
+        linear-gradient(-40deg, transparent, rgba(0, 0, 0, 0.5)), linear-gradient(145deg, #ff6a00, #ee0979, #7028e4);
+      & .badge {
+        align-self: flex-start;
+        margin-bottom: 1rem;
+      }
+      & .description {
+        margin-bottom: 1.5rem;
+      }
+    }
+  }
+
+  .recap-screenshot {
+    margin: auto -2rem 0 0;
+    border-top-left-radius: 1.25rem;
+    overflow: hidden;
+    box-shadow:
+      0 0 0 1px rgba(255, 255, 255, 0.2),
+      -10px -10px 40px rgba(0, 0, 0, 0.35);
+    & img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+  }
+
+  .badges {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+  }
+  .badge,
+  .chips li {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.35rem 0.85rem;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.25);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2);
+    font-size: 0.9rem;
+  }
+  .dot {
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    &.offline {
+      background: #f2c94c;
+    }
+    &.synced {
+      background: #6fcf97;
+    }
+  }
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 1rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .github-link {
+    align-self: flex-start;
+    margin-top: 1.25rem;
+    padding: 0.6rem 1.2rem;
+    border-radius: 999px;
+    background: var(--core-color);
+    color: var(--core-background);
+    font-weight: 700;
+    text-decoration: none;
+    transition: transform 0.2s;
+    &:hover {
+      transform: translateX(4px);
     }
   }
 
@@ -111,21 +244,46 @@
       grid-template-columns: repeat(2, 1fr);
       gap: 2rem;
     }
+    .tile.local-first,
+    .tile.smart-lists,
+    .tile.recap {
+      grid-column: span 2;
+    }
   }
 
-  /* Three columns + featured spans on desktop */
+  /*
+   * Four-column bento on desktop:
+   *   L L S S
+   *   L L H N
+   *   I B R R
+   *   O P R R
+   */
   @media (min-width: 900px) {
     .tiles {
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(4, 1fr);
+      grid-auto-rows: minmax(240px, auto);
+      gap: 1.5rem;
     }
-    .tile.ai-generated {
+    .tile.local-first {
       grid-column: span 2;
-    }
-    .tile.smart-prioritization {
       grid-row: span 2;
+      & .icon {
+        font-size: 5rem;
+      }
+      & .title {
+        font-size: 2rem;
+      }
     }
-    .tile.fast-offline {
+    .tile.smart-lists {
       grid-column: span 2;
+    }
+    /* Placed explicitly so the remaining tiles auto-fill the gaps around it */
+    .tile.recap {
+      grid-column: 3 / span 2;
+      grid-row: 3 / span 2;
+      & .title {
+        font-size: 2rem;
+      }
     }
   }
 </style>
