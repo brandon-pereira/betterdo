@@ -1,9 +1,17 @@
 import { useCallback, useState } from "react";
 import { MouseSensor, TouchSensor, KeyboardSensor, useSensor, useSensors } from "@dnd-kit/core";
-import type { DragCancelEvent, DragEndEvent, DragStartEvent } from "@dnd-kit/core";
+import type { Activators, DragCancelEvent, DragEndEvent, DragStartEvent, TouchSensorOptions } from "@dnd-kit/core";
 import { sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 
 import { vibrate } from "@utilities/haptics";
+
+/**
+ * Touches on a task's checkbox area (its drag handle, which doesn't scroll the list) pick it up as soon
+ * as they move. Listening in the capture phase claims them before the long press on the task does.
+ */
+const HandleTouchSensor = Object.assign(class extends TouchSensor {}, {
+  activators: [{ ...TouchSensor.activators[0], eventName: "onTouchStartCapture" }] as Activators<TouchSensorOptions>
+});
 
 const isTouchEvent = (event: Event | null) => typeof TouchEvent !== "undefined" && event instanceof TouchEvent;
 
@@ -29,11 +37,17 @@ function useTaskDragging(ids: string[], onSortEnd?: (payload: { oldIndex: number
         tolerance: 50
       }
     }),
-    // A long press, so swiping still scrolls the list
+    useSensor(HandleTouchSensor, {
+      // Enough that tapping the checkbox still checks it
+      activationConstraint: {
+        distance: 10
+      }
+    }),
+    // Elsewhere it takes a long press, so swiping still scrolls the list
     useSensor(TouchSensor, {
       activationConstraint: {
         delay: 250,
-        tolerance: 8
+        tolerance: 12
       }
     }),
     useSensor(KeyboardSensor, {

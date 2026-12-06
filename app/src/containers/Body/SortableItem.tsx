@@ -74,7 +74,7 @@ const SortableRow = memo(function SortableRow({
   isDragging,
   isSorting
 }: SortableRowProps) {
-  // Touch drags start with a long press anywhere on the task; the mouse and keyboard use the checkbox
+  // The checkbox area is the drag handle; on touch, a long press anywhere else on the task works too
   const { onTouchStart, ...handleListeners } = listeners || {};
 
   const containerProps: React.ButtonHTMLAttributes<HTMLButtonElement> = useMemo(

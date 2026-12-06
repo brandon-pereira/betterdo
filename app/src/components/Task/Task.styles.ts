@@ -18,6 +18,10 @@ export const CheckboxHitArea = styled.label`
   border-radius: 50px 0 0 50px;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
+  /* Touches here drag the task rather than scroll the list */
+  &[data-drag-handle="true"] {
+    touch-action: none;
+  }
 `;
 
 export const Checkbox = styled.input`

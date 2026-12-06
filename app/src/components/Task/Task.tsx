@@ -28,6 +28,8 @@ const Task = forwardRef<HTMLButtonElement, Props>(
       });
     }, [id, modifyTask, isCompleted]);
 
+    const isDraggable = Boolean(touchEvents && Object.keys(touchEvents).length);
+
     return (
       <Container
         ref={ref}
@@ -39,7 +41,11 @@ const Task = forwardRef<HTMLButtonElement, Props>(
         {isLoading ? (
           <Loader color="#202020" size="1.7rem" isVisible={true} />
         ) : (
-          <CheckboxHitArea onClick={e => e.stopPropagation()} {...touchEvents}>
+          <CheckboxHitArea
+            onClick={e => e.stopPropagation()}
+            data-drag-handle={isDraggable ? "true" : undefined}
+            {...touchEvents}
+          >
             <Checkbox
               type="checkbox"
               aria-label={`Mark ${title} ${isCompleted ? "incomplete" : "complete"}`}
