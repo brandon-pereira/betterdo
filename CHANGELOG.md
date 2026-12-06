@@ -1,6 +1,6 @@
 # Changelog
 
-## v8.5.0 · 🤖 MCP Server Stable
+## v8.5.0 · 🤖 MCP Server Stable (2026-12-04)
 
 - Move MCP Server to Stable
 - Added better tools for agents
