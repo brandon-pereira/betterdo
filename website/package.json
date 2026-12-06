@@ -25,6 +25,6 @@
     "typescript-eslint": "^8.74.0"
   },
   "dependencies": {
-    "astro": "7.4.1"
+    "astro": "^7.4.14"
   }
 }

@@ -1,6 +1,6 @@
 # AGENTS.md
 
-BetterDo is a Yarn workspaces monorepo: `api/` (Hono + Drizzle + Postgres), `app/` (React + Vite PWA), `website/` (Astro). Node 22.14.0 (`.nvmrc`), ESM everywhere.
+BetterDo is a Yarn workspaces monorepo: `api/` (Hono + Drizzle + Postgres), `app/` (React + Vite PWA), `website/` (Astro). Node 26 (`.nvmrc`), ESM everywhere.
 
 ## Commands
 
