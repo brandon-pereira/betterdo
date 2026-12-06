@@ -94,6 +94,12 @@ describe("MCP server", () => {
   test("Includes today's date in the user's timezone in the instructions", () => {
     expect(client.getInstructions()).toContain(`Today is ${todayForTimeZone(router.user.timeZone)}`);
   });
+
+  test("Explains checklist notes in the instructions", () => {
+    const instructions = client.getInstructions();
+    expect(instructions).toContain("no separate subtasks");
+    expect(instructions).toContain('<ul data-type="taskList"><li data-type="taskItem" data-checked="false">');
+  });
 });
 
 describe("MCP list tools", () => {

@@ -33,8 +33,10 @@ import {
 import type { Priority } from "@betterdo/shared/types";
 import type { McpContext } from "../context.js";
 
-const NOTES_DESCRIPTION =
-  "Notes are stored as HTML from the app's rich text editor. Plain text or simple HTML (<p>, <ul>, <li>, <strong>) is fine.";
+const NOTES_DESCRIPTION = "Notes are HTML; see the server instructions for the supported markup and checklists.";
+
+const NOTES_FIELD_DESCRIPTION =
+  'HTML notes. Checklist (subtasks): <ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>Step</p></li></ul>';
 
 const MAX_BATCH_SIZE = 100;
 
@@ -45,7 +47,13 @@ const taskUpdateSchema = z
     isCompleted: z.boolean().optional(),
     priority: prioritySchema.optional(),
     dueDate: calendarDateSchema.nullable().optional(),
-    notes: z.string().nullable().optional(),
+    notes: z
+      .string()
+      .nullable()
+      .optional()
+      .describe(
+        `${NOTES_FIELD_DESCRIPTION} Replaces the existing notes entirely, so start from the current notes (get_task) when editing them.`
+      ),
     listId: writableListIdSchema.optional().describe("Move the task to this list."),
     position: z
       .enum(["top", "bottom", "before", "after"])
@@ -180,7 +188,7 @@ export function registerTaskTools(server: McpServer, context: McpContext) {
               listId: listIdSchema.optional(),
               dueDate: calendarDateSchema.optional(),
               priority: prioritySchema.optional(),
-              notes: z.string().optional()
+              notes: z.string().optional().describe(NOTES_FIELD_DESCRIPTION)
             })
           )
           .min(1)
