@@ -8,6 +8,7 @@
 - Improve task drag and drop performance and UX
 - Add back confetti animation that was broken
 - Better changelog rendering
+- Upgrade to node 26
 
 ## v8.4.0 · 🛜 Local First (2026-11-18)
 
