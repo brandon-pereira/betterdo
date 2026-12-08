@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import type { CSSProperties } from "react";
+import type { Variants } from "framer-motion";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { formatDistanceToNowStrict } from "date-fns";
 
@@ -71,14 +72,14 @@ const PERIOD_TABS: { type: WrappedPeriodType; label: string }[] = [
   { type: "all-time", label: "All time" }
 ];
 
-const cardVariants = {
+const cardVariants: Variants = {
   hidden: { opacity: 0, y: 16 },
   visible: (i: number) => ({
     opacity: 1,
     y: 0,
     transition: { duration: 0.4, ease: "easeOut", delay: i * 0.05 }
   })
-} as const;
+};
 
 const gradientCard = (gradient: string) => ({
   "data-gradient": "true",

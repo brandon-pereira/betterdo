@@ -117,7 +117,7 @@ const Modal = forwardRef<HTMLDivElement, Props>(
             initial="hidden"
             animate="visible"
             exit="hidden"
-            transition={transition || { duration: 0.1, type: "easeOut" }}
+            transition={transition || { duration: 0.1, type: "tween" }}
             variants={variants || defaultVariant}
             data-visible={visible ? "true" : "false"}
             onAnimationComplete={() => {

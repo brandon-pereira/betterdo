@@ -36,7 +36,7 @@ function CompletedTasksButton({ onClick, isAllCaughtUp, isLoading, count, hidden
     <Container
       layout="position"
       transition={{
-        type: "easeOut"
+        type: "tween"
       }}
       data-all-caught-up={isAllCaughtUp ? "true" : "false"}
     >
@@ -44,14 +44,13 @@ function CompletedTasksButton({ onClick, isAllCaughtUp, isLoading, count, hidden
         <AnimatePresence initial={false}>
           <m.span
             style={{ display: "inline-block" }}
-            // @ts-expect-error position is supported in browser but not types
             variants={variants}
             initial="entering"
             animate="entered"
             exit="exiting"
             key={count}
             transition={{
-              type: "easeIn",
+              type: "tween",
               duration: 0.5
             }}
           >

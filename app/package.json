@@ -31,7 +31,7 @@
     "better-call": "1.4.6",
     "colord": "^2.14.1",
     "date-fns": "^4.4.0",
-    "framer-motion": "^11.18.2",
+    "framer-motion": "^14.14.0",
     "idb-keyval": "^6.3.0",
     "lucide-react": "^1.86.0",
     "marked": "^18.4.0",

@@ -30,8 +30,5 @@
     "concurrently": "^10.1.0",
     "knip": "^6.50.0"
   },
-  "resolutions": {
-    "csstype": "3.2.3"
-  },
   "packageManager": "yarn@4.18.1"
 }

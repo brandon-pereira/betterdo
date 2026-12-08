@@ -9,7 +9,7 @@ import TaskType from "@customTypes/task";
 import Task from "@components/Task";
 
 const completedExit = { x: "50vw", opacity: 0 };
-const rowTransition = { type: "easeOut" };
+const rowTransition = { type: "tween" } as const;
 
 // Rendered, but outside the visible tasks: a completed task finishing its exit animation out of view
 const hiddenStyle: React.CSSProperties = { position: "absolute", top: 0, left: 0, right: 0, visibility: "hidden" };
