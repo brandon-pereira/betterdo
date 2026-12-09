@@ -1,5 +1,5 @@
 import { useState, Fragment } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router";
 
 import { theme } from "../../theme";
 

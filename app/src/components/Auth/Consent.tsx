@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router";
 import AuthContainer from "./AuthContainer";
 import OAuthLinkExpired from "./OAuthLinkExpired";
 import { authClient, isOAuthAuthorizationRequest, useSession } from "@utilities/auth";

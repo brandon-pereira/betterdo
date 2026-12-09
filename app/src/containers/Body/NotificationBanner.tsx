@@ -1,4 +1,4 @@
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router";
 
 import _NotificationBanner from "@components/NotificationBanner";
 import usePushNotifications from "@hooks/usePushNotifications";

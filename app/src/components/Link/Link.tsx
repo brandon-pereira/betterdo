@@ -1,5 +1,5 @@
 import React from "react";
-import { type LinkProps } from "react-router-dom";
+import { type LinkProps } from "react-router";
 import { StyledLink } from "./Link.styles";
 
 type Props = Omit<LinkProps, "to"> & { to: LinkProps["to"] };

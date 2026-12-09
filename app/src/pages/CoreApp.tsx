@@ -1,5 +1,5 @@
 import { Fragment, lazy, Suspense } from "react";
-import { Routes, Route, Navigate, Outlet, useLocation, useRoutes } from "react-router-dom";
+import { Routes, Route, Navigate, Outlet, useLocation, useRoutes } from "react-router";
 import { AnimatePresence } from "framer-motion";
 
 import Container from "../containers/Container";

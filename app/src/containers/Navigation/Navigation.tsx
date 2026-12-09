@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback } from "react";
 import { arrayMoveImmutable } from "array-move";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router";
 
 import {
   Container,

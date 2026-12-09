@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router";
 import AuthContainer from "./AuthContainer";
 import { authClient } from "@utilities/auth";
 import { AuthButtons, Center, Stack, Alert, AlertTitle, DimmedText } from "./Auth.styles";

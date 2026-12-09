@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState } from "react";
-import { Routes, Route, useLocation } from "react-router-dom";
+import { Routes, Route, useLocation } from "react-router";
 import { hasOAuthQuery, isOAuthAuthorizationRequest, useSession } from "@utilities/auth";
 import CoreApp from "./pages/CoreApp";
 import FullScreenLoader from "@components/FullScreenLoader";

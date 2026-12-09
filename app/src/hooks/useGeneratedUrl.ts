@@ -1,6 +1,5 @@
 import { useCallback } from "react";
-import { useLocation, useParams } from "react-router-dom";
-import { generatePath } from "react-router";
+import { generatePath, useLocation, useParams } from "react-router";
 
 import { MODAL_ROUTES } from "../constants";
 

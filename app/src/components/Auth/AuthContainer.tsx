@@ -1,7 +1,7 @@
 import React from "react";
 import { Container, LogoSection, BrandTitle, FormSection, FormWrapper, Title } from "./Auth.styles";
 import BetterDoLogo from "@components/Icon/svgs/betterdo.svg";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import useDarkMode from "@hooks/useDarkMode";
 import useThemeColor from "@hooks/useThemeColor";
 import { DARK_VARS, LIGHT_VARS } from "../../theme";

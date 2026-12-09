@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useForm } from "@tanstack/react-form";
-import { useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router";
 import AuthContainer from "./AuthContainer";
 import PasswordInput from "./PasswordInput";
 import { authClient } from "@utilities/auth";
