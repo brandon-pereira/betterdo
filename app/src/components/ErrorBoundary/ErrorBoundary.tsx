@@ -2,7 +2,7 @@ import { Component } from "react";
 import GlobalError from "./GlobalError";
 
 interface Props {
-  children: React.ReactChild;
+  children: React.ReactNode;
 }
 class ErrorBoundary extends Component<Props, { hasError: boolean; errorMessage?: string }> {
   constructor(props: Props) {

@@ -15,6 +15,7 @@ interface ChecklistHintOptions {
 class ChecklistHintView {
   private hint: HTMLDivElement;
   private button: HTMLButtonElement;
+  private frame: number;
 
   constructor(
     private view: EditorView,
@@ -44,7 +45,7 @@ class ChecklistHintView {
     this.button.addEventListener("click", this.onClick);
 
     // The editor DOM is mounted after the plugin view is created.
-    requestAnimationFrame(() => this.render());
+    this.frame = requestAnimationFrame(() => this.render());
   }
 
   update() {
@@ -52,6 +53,7 @@ class ChecklistHintView {
   }
 
   destroy() {
+    cancelAnimationFrame(this.frame);
     this.hint.remove();
   }
 
@@ -61,6 +63,9 @@ class ChecklistHintView {
   }
 
   private render() {
+    if (this.view.isDestroyed) {
+      return;
+    }
     const paragraph = this.view.nodeDOM(0);
     // Lives next to (not inside) the contenteditable.
     const container = this.view.dom.parentElement;

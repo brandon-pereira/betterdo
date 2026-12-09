@@ -12,7 +12,7 @@ import "./globalStyles.css";
  * dark mode simply swaps the values here — no re-render of styled components
  * required.
  */
-export function ThemeProvider({ children }: { children: React.ReactChild }) {
+export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [isDarkMode] = useDarkMode();
 
   useLayoutEffect(() => {

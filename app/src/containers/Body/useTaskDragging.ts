@@ -26,7 +26,7 @@ const suppressNextClick = () => {
 };
 
 /**
- * Drag and drop sorting for a list's tasks. Without `onSortEnd` the tasks can't be dragged.
+ * Drag and drop sorting for a list's tasks. Without `onSortEnd` dropping does nothing.
  * Also tracks which task is being dragged, so it can stay rendered while scrolled away.
  */
 function useTaskDragging(ids: string[], onSortEnd?: (payload: { oldIndex: number; newIndex: number }) => void) {
@@ -85,7 +85,8 @@ function useTaskDragging(ids: string[], onSortEnd?: (payload: { oldIndex: number
   );
 
   return {
-    sensors: onSortEnd ? sensors : [],
+    // Always the same sensors, since DndContext can't handle them changing; disable sorting with SortableContext instead
+    sensors,
     activeIndex,
     onDragStart,
     onDragEnd,

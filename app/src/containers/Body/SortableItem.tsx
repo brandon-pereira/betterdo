@@ -28,7 +28,8 @@ interface SortableItemProps {
 function SortableItem({ id, isExiting, ...props }: SortableItemProps) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging, isSorting } = useSortable({
     id,
-    disabled: isExiting
+    // `false` would override SortableContext's `disabled`, so leave it unset unless exiting
+    disabled: isExiting || undefined
   });
 
   // Every task re-renders as a task is dragged; only pass along what changes when it moves

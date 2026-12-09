@@ -145,7 +145,7 @@ function TaskList({ listId, tasks: listTasks, completedTasks, scrollRef, onSortE
         onDragCancel={onDragCancel}
         modifiers={modifiers}
       >
-        <SortableContext items={ids} strategy={verticalListSortingStrategy}>
+        <SortableContext items={ids} strategy={verticalListSortingStrategy} disabled={!onSortEnd}>
           <AnimatePresence mode={prevLength === 0 ? "sync" : "wait"} custom={{ newListLength: tasks.length }}>
             <TaskRows
               key={listId}
