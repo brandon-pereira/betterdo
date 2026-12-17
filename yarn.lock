@@ -2610,12 +2610,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@hono/node-server@npm:^2.1.11":
-  version: 2.1.11
-  resolution: "@hono/node-server@npm:2.1.11"
+"@hono/node-server@npm:^2.1.12":
+  version: 2.1.12
+  resolution: "@hono/node-server@npm:2.1.12"
   peerDependencies:
     hono: ^4 || ^5.0.0-0
-  checksum: 10c0/a9c1f543eb2fefe071192114f1c5ba7deb40235a80524b4c4622c00cb862eefc3453af8e6609bdd18fd715ba594b2afb21b4c357edf238db014298b89922baf1
+  checksum: 10c0/cf114327532e8890ce3d51c5620ae92d899c5a4a6295edf421755899c3bf5a49f727a95f1e41bedf4de1e494ae65e0d27d6161ff878e3ee0937a919e3fd1ea03
   languageName: node
   linkType: hard
 
@@ -5799,7 +5799,7 @@ __metadata:
     "@betterdo/shared": "npm:1.0.0"
     "@electric-sql/pglite": "npm:^0.6.1"
     "@eslint/js": "npm:^10.0.1"
-    "@hono/node-server": "npm:^2.1.11"
+    "@hono/node-server": "npm:^2.1.12"
     "@hono/zod-validator": "npm:^0.9.1"
     "@modelcontextprotocol/client": "npm:^2.4.0"
     "@modelcontextprotocol/server": "npm:^2.4.0"
@@ -5814,7 +5814,7 @@ __metadata:
     eslint: "npm:^10.16.0"
     eslint-plugin-jest: "npm:^29.17.2"
     eslint-plugin-prettier: "npm:^5.5.7"
-    hono: "npm:^4.13.23"
+    hono: "npm:^5.0.3"
     pg: "npm:^8.23.1"
     prettier: "npm:^3.10.1"
     resend: "npm:^6.41.0"
@@ -8885,10 +8885,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"hono@npm:^4.13.23":
-  version: 4.13.23
-  resolution: "hono@npm:4.13.23"
-  checksum: 10c0/560fd07de058f96b3215db38dbd5849d3066782f45862b534c4396b68099ab496ed82cb6a0549d52110b8266206fef71119cdcaf302b67c2ccc9e31dca6beab7
+"hono@npm:^5.0.3":
+  version: 5.0.3
+  resolution: "hono@npm:5.0.3"
+  checksum: 10c0/cd2d8c4ad7d45f4c7ad3f821c5d12b1331e6e365ca56ba427273106429ca2b0c9c232412d9686f96e7acd463b452e046d981d8e8224bd8c3f69db68528ec8caa
   languageName: node
   linkType: hard
 

@@ -42,7 +42,7 @@ app.use(
 // crashing or hanging the request.
 app.onError(handleApiError);
 
-app.on(["POST", "GET"], "/api/auth/**", c => auth.handler(c.req.raw));
+app.on(["POST", "GET"], "/api/auth/*", c => auth.handler(c.req.raw));
 // OAuth discovery for MCP clients lives at the server root (RFC 8414 / RFC 9728):
 // /.well-known/oauth-authorization-server/api/auth and
 // /.well-known/oauth-protected-resource[/api/mcp]. Better Auth serves them.
