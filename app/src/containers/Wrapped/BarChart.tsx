@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import type { CSSProperties } from "react";
-import { useInView } from "framer-motion";
+import { useInView } from "motion/react";
 
 import { ChartWrap, Bars, BarColumn, BarValueSlot, BarTrack, Bar, BarLabel, BarValue } from "./Wrapped.styles";
 

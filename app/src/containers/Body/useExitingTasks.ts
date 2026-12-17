@@ -1,5 +1,5 @@
 import { useCallback, useContext, useState } from "react";
-import { LayoutGroupContext } from "framer-motion";
+import { LayoutGroupContext } from "motion/react";
 
 import type { VisibleTasks } from "./useTaskVirtualizer";
 

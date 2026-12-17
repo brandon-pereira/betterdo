@@ -1,5 +1,5 @@
 import { styled } from "@linaria/react";
-import { m } from "framer-motion";
+import { m } from "motion/react";
 
 // flow-root keeps each task's bottom margin inside its row, so the
 // virtualizer's measurements include the spacing between tasks

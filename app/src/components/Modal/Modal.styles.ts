@@ -1,5 +1,5 @@
 import { styled } from "@linaria/react";
-import { m } from "framer-motion";
+import { m } from "motion/react";
 import _FocusLock from "react-focus-lock";
 
 import { theme } from "../../theme";

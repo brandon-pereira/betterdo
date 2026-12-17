@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { useMotionValue, useTransform, animate, m, useInView } from "framer-motion";
+import { useMotionValue, useTransform, animate, m, useInView } from "motion/react";
 
 import formatNumber from "@utilities/formatNumber";
 

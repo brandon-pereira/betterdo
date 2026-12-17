@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useRef } from "react";
 import { arrayMoveImmutable } from "array-move";
-import { LayoutGroup, AnimatePresence } from "framer-motion";
+import { LayoutGroup, AnimatePresence } from "motion/react";
 import { Container, TaskContainer, Scroller } from "./Body.styles";
 import CompletedTasksButton from "./CompletedTasksButton";
 import { ServerErrorBanner } from "./Banners";

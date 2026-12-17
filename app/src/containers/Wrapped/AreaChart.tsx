@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import { useInView } from "framer-motion";
+import { useInView } from "motion/react";
 
 import { ChartWrap, AreaChartBox, AreaSvg, AreaFill, AreaLine, AreaDot, AreaAxis, AreaPeak } from "./Wrapped.styles";
 

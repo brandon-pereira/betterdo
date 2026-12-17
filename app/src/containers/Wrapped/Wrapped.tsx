@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import type { CSSProperties } from "react";
-import type { Variants } from "framer-motion";
+import type { Variants } from "motion/react";
 import { Navigate, useNavigate, useParams } from "react-router";
 import { formatDistanceToNowStrict } from "date-fns";
 

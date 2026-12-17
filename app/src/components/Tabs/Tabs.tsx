@@ -1,4 +1,4 @@
-import { LayoutGroup } from "framer-motion";
+import { LayoutGroup } from "motion/react";
 import { cloneElement, Children } from "react";
 import type { CSSProperties } from "react";
 

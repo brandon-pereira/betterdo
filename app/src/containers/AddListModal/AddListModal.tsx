@@ -32,7 +32,7 @@ function AddListModalContainer({ isOpen }: Props) {
     if (!$modal || !$newList || !$arrow) {
       return;
     }
-    // Only position properties are set, so framer-motion's inline transform and
+    // Only position properties are set, so Motion's inline transform and
     // opacity (the enter/exit animation) are left alone.
     if (window.innerWidth >= MEDIUM) {
       const nlCords = $newList.getBoundingClientRect();

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AnimatePresence, useReducedMotion } from "framer-motion";
+import { AnimatePresence, useReducedMotion } from "motion/react";
 
 import SetupGuide from "./SetupGuide";
 import ConnectedAgents from "./ConnectedAgents";

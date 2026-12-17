@@ -96,7 +96,7 @@ const SortableRow = memo(function SortableRow({
 
   return (
     <AnimatedRow
-      // we need to tell framer to re-calculate if isTemporary changes
+      // we need to tell Motion to re-calculate if isTemporary changes
       key={task.id + task.isTemporaryTask}
       ref={measureRef}
       data-index={index}

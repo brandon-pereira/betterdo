@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { arrayMoveImmutable } from "array-move";
-import { AnimatePresence, PresenceContext } from "framer-motion";
+import { AnimatePresence, PresenceContext } from "motion/react";
 import { restrictToFirstScrollableAncestor, restrictToVerticalAxis } from "@dnd-kit/modifiers";
 import {
   DndContext,

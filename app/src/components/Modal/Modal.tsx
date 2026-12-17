@@ -1,5 +1,5 @@
 import { forwardRef, useCallback, useEffect, useRef, useState } from "react";
-import { PresenceContext, Transition, Variant, useIsPresent } from "framer-motion";
+import { PresenceContext, Transition, Variant, useIsPresent } from "motion/react";
 
 import useEscapeKey from "./useEscapeKey";
 import useSaveShortcut from "./useSaveShortcut";
