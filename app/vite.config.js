@@ -1,4 +1,4 @@
-/*  global __dirname, process */
+/*  global process */
 import fs from "fs/promises";
 import path from "path";
 
@@ -10,7 +10,7 @@ import { plugin as markdown, Mode } from "vite-plugin-markdown";
 import { VitePWA } from "vite-plugin-pwa";
 import wyw from "@wyw-in-js/vite";
 
-import rootPackage from "../package.json";
+import rootPackage from "../package.json" with { type: "json" };
 
 const isProduction = process.env.NODE_ENV === "production";
 // Overridable so a production build can run against the local API (`yarn preview`).
@@ -19,13 +19,13 @@ const APP_URL = process.env.APP_URL ?? (isProduction ? "https://betterdo.app" : 
 const APP_BASE = process.env.APP_BASE ?? (isProduction ? "/app/" : "/");
 
 const aliases = {
-  "@components": path.resolve(__dirname, "src/components"),
-  "@hooks": path.resolve(__dirname, "src/hooks"),
-  "@utilities": path.resolve(__dirname, "src/utilities"),
-  "@customTypes": path.resolve(__dirname, "src/customTypes")
+  "@components": path.resolve(import.meta.dirname, "src/components"),
+  "@hooks": path.resolve(import.meta.dirname, "src/hooks"),
+  "@utilities": path.resolve(import.meta.dirname, "src/utilities"),
+  "@customTypes": path.resolve(import.meta.dirname, "src/customTypes")
 };
 
-const criticalCssPath = path.resolve(__dirname, "src/critical.css");
+const criticalCssPath = path.resolve(import.meta.dirname, "src/critical.css");
 const criticalCssLink = /<link[^>]*id="critical-css"[^>]*>/;
 
 // Inlines the skeleton's critical.css into index.html so it paints from the HTML alone,
@@ -51,8 +51,28 @@ function inlineCriticalCss() {
   };
 }
 
+// Vite only checks its pre-bundled dependencies at startup, so after a `yarn install` the running dev server
+// would keep serving stale copies (e.g. two Reacts). Yarn writes install-state.gz last, once an install is done.
+function restartOnInstall() {
+  const installState = path.resolve(import.meta.dirname, "../.yarn/install-state.gz");
+  return {
+    name: "restart-on-install",
+    apply: "serve",
+    configureServer(server) {
+      server.watcher.add(installState);
+      server.watcher.on("change", file => {
+        if (file === installState) {
+          server.config.logger.info("[app] Dependencies changed, restarting...", { timestamp: true });
+          server.restart(true);
+        }
+      });
+    }
+  };
+}
+
 export default defineConfig({
   plugins: [
+    restartOnInstall(),
     svgr({ include: "**/*.svg" }),
     react(),
     wyw(),
@@ -74,9 +94,6 @@ export default defineConfig({
   ],
   resolve: {
     alias: aliases
-  },
-  esbuild: {
-    logOverride: { "this-is-undefined-in-esm": "silent" }
   },
   define: {
     __VERSION__: `"${rootPackage.version}"`,

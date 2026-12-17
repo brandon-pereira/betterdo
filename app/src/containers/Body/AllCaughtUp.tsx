@@ -1,12 +1,13 @@
+import { useMemo } from "react";
 import { styled } from "@linaria/react";
-import BaseReactCanvasConfetti from "react-canvas-confetti";
 import { colord } from "colord";
-import type { CreateTypes } from "canvas-confetti";
 
 import BetterDo from "@components/Icon/svgs/betterdo.svg";
 import BaseBanner from "@components/Banner";
 import useCurrentListId from "@hooks/useCurrentListId";
 import useListDetails from "@hooks/useListDetails";
+
+import BaseConfetti from "./Confetti";
 
 const Wrapper = styled.div`
   position: relative;
@@ -23,10 +24,12 @@ const Banner = styled(BaseBanner)`
   margin: 5rem 0;
 `;
 
-const ReactCanvasConfetti = styled(BaseReactCanvasConfetti)`
+const Confetti = styled(BaseConfetti)`
   width: 100%;
   height: 100vh;
 `;
+
+const DEFAULT_COLORS = ["#228BE6", "#66A80F", "#F03E3E", "#FAB005"];
 
 interface Props {
   celebrate: boolean;
@@ -35,29 +38,24 @@ interface Props {
 export default function AllCaughtUpBanner({ celebrate }: Props) {
   const currentListId = useCurrentListId();
   const { error, list } = useListDetails(currentListId);
+  const { color, type } = list;
+
+  // Memoized so a re-render doesn't burst the confetti again
+  const colors = useMemo(
+    () =>
+      color && type === "default"
+        ? [color, colord(color).darken(0.5).toHex(), colord(color).lighten(0.5).toHex()]
+        : DEFAULT_COLORS,
+    [color, type]
+  );
 
   if (list.tasks?.length !== 0 || error) {
     return null;
   }
 
-  // Called once, when the canvas mounts
-  const fireOnMount = ({ confetti }: { confetti: CreateTypes }) => {
-    if (!celebrate) return;
-    confetti({
-      colors:
-        list?.color && list?.type === "default"
-          ? [list.color, colord(list.color).darken(0.5).toHex(), colord(list.color).lighten(0.5).toHex()]
-          : ["#228BE6", "#66A80F", "#F03E3E", "#FAB005"],
-      particleCount: 50,
-      shapes: ["square"],
-      spread: 80,
-      scalar: 1.8
-    });
-  };
-
   return (
     <Wrapper>
-      <ReactCanvasConfetti onInit={fireOnMount} />
+      <Confetti fire={celebrate} colors={colors} />
       <Banner icon={BetterDo} body="You're all caught up!" />
     </Wrapper>
   );
